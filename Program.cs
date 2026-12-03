@@ -20,7 +20,17 @@ public class Booking
     public string Weight { get; set; } = "";
     public string Service { get; set; } = "Surface";
     public decimal Amount { get; set; }
+    public decimal CourierCost { get; set; }
     public string Remarks { get; set; } = "";
+    public decimal BookingProfit => Amount - CourierCost;
+}
+
+public class ShopExpense
+{
+    public string Date { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Details { get; set; } = "";
+    public decimal Amount { get; set; }
 }
 
 static class Program
@@ -37,23 +47,32 @@ public class MainForm : Form
 {
     readonly string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AbhishekLogistics");
     string DataFile => Path.Combine(dataDir, "bookings.json");
+    string ExpenseFile => Path.Combine(dataDir, "expenses.json");
     readonly BindingList<Booking> bookings = new();
+    readonly BindingList<ShopExpense> expenses = new();
     readonly Dictionary<string, Control> inputs = new();
     readonly DataGridView grid = new();
+    readonly DataGridView expenseGrid = new();
     readonly TextBox search = new();
+    readonly Label profitSummary = new();
+    readonly DateTimePicker reportFrom = new();
+    readonly DateTimePicker reportTo = new();
+    readonly TextBox expenseCategory = new();
+    readonly TextBox expenseDetails = new();
+    readonly TextBox expenseAmount = new();
     Booking? printBooking;
-    int printLine;
     readonly PrintDocument printDoc = new();
 
     public MainForm()
     {
-        Text = "Abhishek Logistics - Courier Billing";
-        Width = 1120; Height = 820; MinimumSize = new Size(900, 650);
+        Text = "Abhishek Logistics - Courier Billing & Profit";
+        Width = 1160; Height = 850; MinimumSize = new Size(960, 680);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
         BackColor = Color.FromArgb(242, 246, 250);
         Directory.CreateDirectory(dataDir);
         LoadBookings();
+        LoadExpenses();
         printDoc.PrintPage += PrintDoc_PrintPage;
 
         var header = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.FromArgb(18, 61, 112) };
@@ -62,29 +81,33 @@ public class MainForm : Form
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
-        var entryTab = new TabPage("  New Booking  ") { BackColor = Color.FromArgb(242, 246, 250) };
-        var historyTab = new TabPage("  Booking History  ") { BackColor = Color.FromArgb(242, 246, 250) };
-        tabs.TabPages.Add(entryTab); tabs.TabPages.Add(historyTab); Controls.Add(tabs); tabs.BringToFront(); header.BringToFront();
+        var entryTab = new TabPage("  New Booking  ") { BackColor = BackColor };
+        var historyTab = new TabPage("  Booking History  ") { BackColor = BackColor };
+        var expenseTab = new TabPage("  Shop Expenses  ") { BackColor = BackColor };
+        var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
+        tabs.TabPages.AddRange(new[] { entryTab, historyTab, expenseTab, reportTab });
+        Controls.Add(tabs); tabs.BringToFront(); header.BringToFront();
 
         BuildEntry(entryTab);
         BuildHistory(historyTab);
+        BuildExpenses(expenseTab);
+        BuildProfitReport(reportTab);
     }
 
     void BuildEntry(TabPage page)
     {
         var panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18) };
         page.Controls.Add(panel);
-        var heading = new Label { Text = "New Courier Booking", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 15) };
-        panel.Controls.Add(heading);
+        panel.Controls.Add(new Label { Text = "New Courier Booking", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 15) });
 
-        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Amount (₹)", "Remarks" };
-        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "Remarks" };
+        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Courier Company Cost (₹)", "Remarks" };
+        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "CourierCost", "Remarks" };
         int startY = 62, colW = 470, gap = 28, rowH = 68;
         for (int i = 0; i < names.Length; i++)
         {
             int col = i % 2, row = i / 2;
             int x = 22 + col * (colW + gap), y = startY + row * rowH;
-            var lbl = new Label { Text = names[i], Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) };
+            panel.Controls.Add(new Label { Text = names[i], Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
             Control c;
             if (keys[i] == "Company" || keys[i] == "Service")
             {
@@ -96,7 +119,7 @@ public class MainForm : Form
                 c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10, Height = 40, Multiline = true, ScrollBars = ScrollBars.Vertical };
             else
                 c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10 };
-            panel.Controls.Add(lbl); panel.Controls.Add(c); inputs[keys[i]] = c;
+            panel.Controls.Add(c); inputs[keys[i]] = c;
         }
         var buttons = new FlowLayoutPanel { Location = new Point(22, startY + 8 * rowH + 8), AutoSize = true, WrapContents = true };
         var savePrint = new Button { Text = "Save Booking & Print A4 Bill", BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White, Width = 220, Height = 42 };
@@ -116,18 +139,13 @@ public class MainForm : Form
     void BuildHistory(TabPage page)
     {
         var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) }; page.Controls.Add(p);
-        var heading = new Label { Text = "Saved Bookings / पुरानी बिलिंग", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(16, 15) }; p.Controls.Add(heading);
+        p.Controls.Add(new Label { Text = "Saved Bookings / पुरानी बिलिंग", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(16, 15) });
         search.Location = new Point(18, 55); search.Width = 420; search.PlaceholderText = "Search bill no., AWB, sender or receiver"; search.TextChanged += (_, _) => RefreshGrid(); p.Controls.Add(search);
         var reload = new Button { Text = "Refresh", Location = new Point(450, 53), Width = 95 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
         var import = new Button { Text = "Import Backup", Location = new Point(555, 53), Width = 125 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
-        grid.Location = new Point(18, 100); grid.Size = new Size(1030, 580); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        grid.Location = new Point(18, 100); grid.Size = new Size(1080, 580); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false;
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Bill No.", DataPropertyName = "BillNo", Width = 105 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 100 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Company", DataPropertyName = "Company", Width = 100 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "AWB", DataPropertyName = "Awb", Width = 160 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Receiver", DataPropertyName = "Receiver", Width = 160 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Amount", DataPropertyName = "Amount", Width = 90 });
+        AddGridColumn("Bill No.", "BillNo", 105); AddGridColumn("Date", "Date", 100); AddGridColumn("Company", "Company", 100); AddGridColumn("AWB", "Awb", 145); AddGridColumn("Receiver", "Receiver", 140); AddGridColumn("Customer ₹", "Amount", 90); AddGridColumn("Courier Cost ₹", "CourierCost", 100); AddGridColumn("Profit ₹", "BookingProfit", 90);
         p.Controls.Add(grid);
         var actions = new FlowLayoutPanel { Location = new Point(18, 690), AutoSize = true, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
         var open = new Button { Text = "Open / Print Selected Bill", Width = 210, Height = 38 };
@@ -138,6 +156,83 @@ public class MainForm : Form
         RefreshGrid();
     }
 
+    void AddGridColumn(string heading, string property, int width) =>
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = heading, DataPropertyName = property, Width = width });
+
+    void BuildExpenses(TabPage page)
+    {
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(18) }; page.Controls.Add(p);
+        p.Controls.Add(new Label { Text = "Shop Expenses / दुकान के खर्च", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(18, 15) });
+        p.Controls.Add(new Label { Text = "Date", Location = new Point(20, 65), AutoSize = true });
+        var date = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd", Location = new Point(20, 88), Width = 150, Name = "expenseDate" }; p.Controls.Add(date);
+        p.Controls.Add(new Label { Text = "Category", Location = new Point(190, 65), AutoSize = true });
+        expenseCategory.SetBounds(190, 88, 190, 25); p.Controls.Add(expenseCategory);
+        p.Controls.Add(new Label { Text = "Details", Location = new Point(400, 65), AutoSize = true });
+        expenseDetails.SetBounds(400, 88, 300, 25); p.Controls.Add(expenseDetails);
+        p.Controls.Add(new Label { Text = "Amount (₹)", Location = new Point(720, 65), AutoSize = true });
+        expenseAmount.SetBounds(720, 88, 140, 25); p.Controls.Add(expenseAmount);
+        var add = new Button { Text = "Add Expense", Location = new Point(880, 85), Width = 130, Height = 32 };
+        add.Click += (_, _) =>
+        {
+            if (!decimal.TryParse(expenseAmount.Text.Trim(), out var amount) || amount <= 0 || string.IsNullOrWhiteSpace(expenseCategory.Text))
+            { MessageBox.Show("Category aur sahi Amount bharna zaroori hai."); return; }
+            expenses.Insert(0, new ShopExpense { Date = date.Value.ToString("yyyy-MM-dd"), Category = expenseCategory.Text.Trim(), Details = expenseDetails.Text.Trim(), Amount = amount });
+            SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport();
+            expenseCategory.Clear(); expenseDetails.Clear(); expenseAmount.Clear();
+        };
+        p.Controls.Add(add);
+        expenseGrid.SetBounds(20, 145, 1080, 520); expenseGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        expenseGrid.ReadOnly = true; expenseGrid.AllowUserToAddRows = false; expenseGrid.AutoGenerateColumns = false;
+        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 140 });
+        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Category", DataPropertyName = "Category", Width = 180 });
+        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", DataPropertyName = "Details", Width = 500 });
+        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Amount ₹", DataPropertyName = "Amount", Width = 140 });
+        p.Controls.Add(expenseGrid);
+        var delete = new Button { Text = "Delete Selected Expense", Location = new Point(20, 680), Width = 190, Height = 36, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        delete.Click += (_, _) =>
+        {
+            if (expenseGrid.CurrentRow?.DataBoundItem is ShopExpense ex && MessageBox.Show("Is expense ko delete karein?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            { expenses.Remove(ex); SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport(); }
+        };
+        p.Controls.Add(delete);
+        RefreshExpenseGrid();
+    }
+
+    void BuildProfitReport(TabPage page)
+    {
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) }; page.Controls.Add(p);
+        p.Controls.Add(new Label { Text = "Profit & Loss Report / मुनाफा रिपोर्ट", Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 18) });
+        p.Controls.Add(new Label { Text = "From", Location = new Point(22, 75), AutoSize = true });
+        reportFrom.SetBounds(22, 98, 160, 28); reportFrom.Format = DateTimePickerFormat.Custom; reportFrom.CustomFormat = "yyyy-MM-dd"; reportFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); p.Controls.Add(reportFrom);
+        p.Controls.Add(new Label { Text = "To", Location = new Point(205, 75), AutoSize = true });
+        reportTo.SetBounds(205, 98, 160, 28); reportTo.Format = DateTimePickerFormat.Custom; reportTo.CustomFormat = "yyyy-MM-dd"; p.Controls.Add(reportTo);
+        var show = new Button { Text = "Show Report", Location = new Point(390, 96), Width = 130, Height = 32 };
+        show.Click += (_, _) => RefreshProfitReport(); p.Controls.Add(show);
+        profitSummary.SetBounds(22, 155, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
+        RefreshProfitReport();
+    }
+
+    void RefreshProfitReport()
+    {
+        if (profitSummary.IsDisposed) return;
+        var from = reportFrom.Value.Date; var to = reportTo.Value.Date;
+        var bs = bookings.Where(b => DateTime.TryParse(b.Date, out var d) && d.Date >= from && d.Date <= to).ToList();
+        var es = expenses.Where(e => DateTime.TryParse(e.Date, out var d) && d.Date >= from && d.Date <= to).ToList();
+        decimal sales = bs.Sum(b => b.Amount);
+        decimal courier = bs.Sum(b => b.CourierCost);
+        decimal gross = sales - courier;
+        decimal other = es.Sum(e => e.Amount);
+        decimal net = gross - other;
+        profitSummary.Text =
+            $"Period: {from:dd-MMM-yyyy} to {to:dd-MMM-yyyy}\r\n\r\n" +
+            $"Total Bookings: {bs.Count}\r\n" +
+            $"Customer se total liya: ₹{sales:N2}\r\n" +
+            $"Courier company ko dena: ₹{courier:N2}\r\n" +
+            $"Booking ka gross profit: ₹{gross:N2}\r\n" +
+            $"Shop ke other expenses: ₹{other:N2}\r\n\r\n" +
+            $"NET PROFIT: ₹{net:N2}";
+    }
+
     void SetInput(string key, string value) { if (inputs.TryGetValue(key, out var c)) c.Text = value; }
     string GetInput(string key) => inputs.TryGetValue(key, out var c) ? c.Text.Trim() : "";
     Booking ReadForm() => new()
@@ -146,72 +241,125 @@ public class MainForm : Form
         Sender=GetInput("Sender"), SenderMobile=GetInput("SenderMobile"), SenderAddress=GetInput("SenderAddress"),
         Receiver=GetInput("Receiver"), ReceiverMobile=GetInput("ReceiverMobile"), ReceiverAddress=GetInput("ReceiverAddress"),
         Destination=GetInput("Destination"), Weight=GetInput("Weight"), Service=GetInput("Service"),
-        Amount=decimal.TryParse(GetInput("Amount"), out var a) ? a : 0, Remarks=GetInput("Remarks")
+        Amount=decimal.TryParse(GetInput("Amount"), out var a) ? a : 0,
+        CourierCost=decimal.TryParse(GetInput("CourierCost"), out var cc) ? cc : 0,
+        Remarks=GetInput("Remarks")
     };
+
     bool ValidateBooking(Booking b)
     {
         if (string.IsNullOrWhiteSpace(b.Sender) || string.IsNullOrWhiteSpace(b.Receiver) || b.Amount <= 0)
-        { MessageBox.Show("Sender, Receiver aur Amount bharna zaroori hai.", "Incomplete details"); return false; }
+        { MessageBox.Show("Sender, Receiver aur Customer Amount bharna zaroori hai.", "Incomplete details"); return false; }
+        if (b.CourierCost < 0)
+        { MessageBox.Show("Courier Company Cost zero ya positive hona chahiye."); return false; }
         return true;
     }
+
     void SaveAndPrint()
     {
         var b = ReadForm(); if (!ValidateBooking(b)) return;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
-        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); PrintBooking(b); ClearForm();
+        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); PrintBooking(b); ClearForm();
     }
+
     void ClearForm()
     {
         foreach (var kv in inputs) if (kv.Key != "Company" && kv.Key != "Service") kv.Value.Text = "";
         ((ComboBox)inputs["Company"]).SelectedIndex = 0; ((ComboBox)inputs["Service"]).SelectedIndex = 0;
         SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd")); SetInput("BillNo", NextBillNo());
     }
+
     string NextBillNo()
     {
         int max = bookings.Select(b => { var s = b.BillNo.Replace("AL-", ""); return int.TryParse(s, out int n) ? n : 0; }).DefaultIfEmpty(0).Max();
         return "AL-" + (max + 1).ToString("D5");
     }
+
     void LoadBookings()
     {
         try { bookings.Clear(); if (File.Exists(DataFile)) { var list = JsonSerializer.Deserialize<List<Booking>>(File.ReadAllText(DataFile)) ?? new(); foreach (var b in list.OrderByDescending(x => x.Date)) bookings.Add(b); } }
         catch (Exception ex) { MessageBox.Show("Data load nahi hua: " + ex.Message); }
     }
+
     void SaveBookings()
     {
         Directory.CreateDirectory(dataDir);
         File.WriteAllText(DataFile, JsonSerializer.Serialize(bookings.ToList(), new JsonSerializerOptions { WriteIndented = true }));
     }
+
+    void LoadExpenses()
+    {
+        try { expenses.Clear(); if (File.Exists(ExpenseFile)) { var list = JsonSerializer.Deserialize<List<ShopExpense>>(File.ReadAllText(ExpenseFile)) ?? new(); foreach (var e in list.OrderByDescending(x => x.Date)) expenses.Add(e); } }
+        catch (Exception ex) { MessageBox.Show("Expense data load nahi hua: " + ex.Message); }
+    }
+
+    void SaveExpenses()
+    {
+        Directory.CreateDirectory(dataDir);
+        File.WriteAllText(ExpenseFile, JsonSerializer.Serialize(expenses.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     void RefreshGrid()
     {
         var q = search.Text.Trim();
         var filtered = bookings.Where(b => string.Join(" ", b.BillNo,b.Awb,b.Sender,b.Receiver,b.Company).Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
         grid.DataSource = new BindingList<Booking>(filtered);
     }
+
+    void RefreshExpenseGrid() => expenseGrid.DataSource = new BindingList<ShopExpense>(expenses.ToList());
+
     void DeleteSelected()
     {
         if (grid.CurrentRow?.DataBoundItem is not Booking b) return;
         if (MessageBox.Show($"Bill {b.BillNo} delete karein?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        bookings.Remove(b); SaveBookings(); RefreshGrid();
+        bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshProfitReport();
     }
+
     void ExportBackup()
     {
         using var s = new SaveFileDialog { Filter = "JSON Backup|*.json", FileName = "AbhishekLogistics_Backup.json" };
-        if (s.ShowDialog() == DialogResult.OK) File.Copy(DataFile, s.FileName, true);
+        if (s.ShowDialog() == DialogResult.OK)
+        {
+            var backup = new { Bookings = bookings.ToList(), Expenses = expenses.ToList() };
+            File.WriteAllText(s.FileName, JsonSerializer.Serialize(backup, new JsonSerializerOptions { WriteIndented = true }));
+            MessageBox.Show("Booking aur expense backup export ho gaya.");
+        }
     }
+
     void ImportBackup()
     {
         using var o = new OpenFileDialog { Filter = "JSON Backup|*.json" };
         if (o.ShowDialog() != DialogResult.OK) return;
-        try { var list = JsonSerializer.Deserialize<List<Booking>>(File.ReadAllText(o.FileName)) ?? new(); bookings.Clear(); foreach (var b in list) bookings.Add(b); SaveBookings(); RefreshGrid(); MessageBox.Show("Backup restore ho gaya."); }
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(o.FileName));
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                var oldList = JsonSerializer.Deserialize<List<Booking>>(File.ReadAllText(o.FileName)) ?? new();
+                bookings.Clear(); foreach (var b in oldList) bookings.Add(b);
+            }
+            else
+            {
+                var root = doc.RootElement;
+                var bList = root.TryGetProperty("Bookings", out var be) ? be.Deserialize<List<Booking>>() ?? new() : new();
+                var eList = root.TryGetProperty("Expenses", out var ee) ? ee.Deserialize<List<ShopExpense>>() ?? new() : new();
+                bookings.Clear(); foreach (var b in bList) bookings.Add(b);
+                expenses.Clear(); foreach (var e in eList) expenses.Add(e);
+            }
+            SaveBookings(); SaveExpenses(); RefreshGrid(); RefreshExpenseGrid(); RefreshProfitReport();
+            MessageBox.Show("Backup restore ho gaya.");
+        }
         catch (Exception ex) { MessageBox.Show("Backup import nahi hua: " + ex.Message); }
     }
+
     void PrintBooking(Booking b)
     {
         printBooking = b;
         using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true };
-        if (dlg.ShowDialog() == DialogResult.OK) { printLine = 0; printDoc.Print(); }
+        if (dlg.ShowDialog() == DialogResult.OK) printDoc.Print();
     }
+
     void PrintDoc_PrintPage(object? sender, PrintPageEventArgs e)
     {
         if (printBooking == null) return;
@@ -225,7 +373,7 @@ public class MainForm : Form
         g.DrawString("Bill No.: "+b.BillNo, normal, black, x+w-150, y+25); g.DrawString("Date: "+b.Date, normal, black, x+w-150, y+43);
         y += 90; g.DrawLine(new Pen(Color.FromArgb(18,61,112),3),x,y,x+w,y); y+=18;
         g.DrawString("BOOKING RECEIPT", bold, blue, x+w/2-60, y); y+=35;
-        DrawBox(g, x,y,w/2-8,155,"SENDER / FROM",new[]{("Name",b.Sender),("Mobile",b.SenderMobile),("Address",b.SenderAddress)},bold,normal,pen,blue); 
+        DrawBox(g, x,y,w/2-8,155,"SENDER / FROM",new[]{("Name",b.Sender),("Mobile",b.SenderMobile),("Address",b.SenderAddress)},bold,normal,pen,blue);
         DrawBox(g, x+w/2+8,y,w/2-8,155,"RECEIVER / TO",new[]{("Name",b.Receiver),("Mobile",b.ReceiverMobile),("Address",b.ReceiverAddress)},bold,normal,pen,blue); y+=175;
         string[,] rows = {{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Amount Paid","₹ "+b.Amount.ToString("0.00")},{"Remarks",b.Remarks,"",""}};
         for(int r=0;r<4;r++){float rh=43;g.DrawRectangle(pen,x,y,w,rh);g.DrawLine(pen,x+w*.25f,y,x+w*.25f,y+rh);g.DrawLine(pen,x+w*.5f,y,x+w*.5f,y+rh);g.DrawLine(pen,x+w*.75f,y,x+w*.75f,y+rh);g.DrawString(rows[r,0],bold,black,x+6,y+13);g.DrawString(rows[r,1],normal,black,x+w*.25f+6,y+13);g.DrawString(rows[r,2],bold,black,x+w*.5f+6,y+13);g.DrawString(rows[r,3],normal,black,x+w*.75f+6,y+13);y+=rh;}
@@ -233,6 +381,7 @@ public class MainForm : Form
         y+=100;g.DrawString("Customer Signature",normal,black,x,y);g.DrawString("Authorized Signature",normal,black,x+w-150,y);g.DrawString("Abhishek Logistics",bold,black,x+w-150,y+22);
         e.HasMorePages=false;
     }
+
     static void DrawBox(Graphics g,float x,float y,float w,float h,string heading,(string,string)[] lines,Font bold,Font normal,Pen pen,Brush blue)
     {
         using var black=new SolidBrush(Color.Black);g.DrawRectangle(pen,x,y,w,h);g.FillRectangle(new SolidBrush(Color.FromArgb(238,244,251)),x+1,y+1,w-2,25);g.DrawString(heading,bold,blue,x+8,y+6);
