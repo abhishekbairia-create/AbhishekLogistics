@@ -55,6 +55,8 @@ public class MainForm : Form
     readonly DataGridView expenseGrid = new();
     readonly TextBox search = new();
     readonly Label profitSummary = new();
+    readonly Label dashBookings = new(), dashSales = new(), dashGross = new(), dashExpenses = new();
+    readonly Label dashNet = new(), dashDtdc = new(), dashDelhivery = new(), dashMonthNet = new();
     readonly DateTimePicker reportFrom = new();
     readonly DateTimePicker reportTo = new();
     readonly TextBox expenseCategory = new();
@@ -81,17 +83,70 @@ public class MainForm : Form
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
+        var dashboardTab = new TabPage("  Dashboard  ") { BackColor = BackColor };
         var entryTab = new TabPage("  New Booking  ") { BackColor = BackColor };
         var historyTab = new TabPage("  Booking History  ") { BackColor = BackColor };
         var expenseTab = new TabPage("  Shop Expenses  ") { BackColor = BackColor };
         var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
-        tabs.TabPages.AddRange(new[] { entryTab, historyTab, expenseTab, reportTab });
+        tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab });
         Controls.Add(tabs); tabs.BringToFront(); header.BringToFront();
 
+        BuildDashboard(dashboardTab);
         BuildEntry(entryTab);
         BuildHistory(historyTab);
         BuildExpenses(expenseTab);
         BuildProfitReport(reportTab);
+        RefreshDashboard();
+    }
+
+    void BuildDashboard(TabPage page)
+    {
+        var p = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(22) };
+        page.Controls.Add(p);
+        p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
+        p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
+        AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
+        AddDashboardCard(p, "आज की बिक्री", dashSales, 300, 100);
+        AddDashboardCard(p, "आज का Gross Profit", dashGross, 578, 100);
+        AddDashboardCard(p, "आज का दुकान खर्च", dashExpenses, 22, 260);
+        AddDashboardCard(p, "आज का NET PROFIT", dashNet, 300, 260);
+        AddDashboardCard(p, "DTDC पार्सल (आज)", dashDtdc, 578, 260);
+        AddDashboardCard(p, "Delhivery पार्सल (आज)", dashDelhivery, 22, 420);
+        AddDashboardCard(p, "इस महीने का NET PROFIT", dashMonthNet, 300, 420);
+        var refresh = new Button { Text = "Refresh Dashboard", Location = new Point(578, 455), Width = 190, Height = 42, BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White };
+        refresh.Click += (_, _) => RefreshDashboard();
+        p.Controls.Add(refresh);
+    }
+
+    void AddDashboardCard(Control parent, string heading, Label value, int x, int y)
+    {
+        var card = new Panel { Location = new Point(x, y), Size = new Size(250, 125), BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+        card.Controls.Add(new Label { Text = heading, Location = new Point(14, 15), AutoSize = true, ForeColor = Color.FromArgb(75,90,108), Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+        value.Location = new Point(14, 52); value.Size = new Size(220, 52);
+        value.Font = new Font("Segoe UI", 21, FontStyle.Bold); value.ForeColor = Color.FromArgb(18,61,112);
+        card.Controls.Add(value); parent.Controls.Add(card);
+    }
+
+    void RefreshDashboard()
+    {
+        if (dashBookings.IsDisposed) return;
+        var today = DateTime.Today;
+        var todayBookings = bookings.Where(b => DateTime.TryParse(b.Date, out var d) && d.Date == today).ToList();
+        var todayExpenses = expenses.Where(e => DateTime.TryParse(e.Date, out var d) && d.Date == today).ToList();
+        decimal sales = todayBookings.Sum(b => b.Amount);
+        decimal gross = todayBookings.Sum(b => b.BookingProfit);
+        decimal otherExpenses = todayExpenses.Sum(e => e.Amount);
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        var monthBookings = bookings.Where(b => DateTime.TryParse(b.Date, out var d) && d.Date >= monthStart && d.Date <= today).ToList();
+        var monthExpenses = expenses.Where(e => DateTime.TryParse(e.Date, out var d) && d.Date >= monthStart && d.Date <= today).Sum(e => e.Amount);
+        dashBookings.Text = todayBookings.Count.ToString();
+        dashSales.Text = "₹" + sales.ToString("N2");
+        dashGross.Text = "₹" + gross.ToString("N2");
+        dashExpenses.Text = "₹" + otherExpenses.ToString("N2");
+        dashNet.Text = "₹" + (gross - otherExpenses).ToString("N2");
+        dashDtdc.Text = todayBookings.Count(b => b.Company.Equals("DTDC", StringComparison.OrdinalIgnoreCase)).ToString();
+        dashDelhivery.Text = todayBookings.Count(b => b.Company.Equals("Delhivery", StringComparison.OrdinalIgnoreCase)).ToString();
+        dashMonthNet.Text = "₹" + (monthBookings.Sum(b => b.BookingProfit) - monthExpenses).ToString("N2");
     }
 
     void BuildEntry(TabPage page)
@@ -177,7 +232,7 @@ public class MainForm : Form
             if (!decimal.TryParse(expenseAmount.Text.Trim(), out var amount) || amount <= 0 || string.IsNullOrWhiteSpace(expenseCategory.Text))
             { MessageBox.Show("Category aur sahi Amount bharna zaroori hai."); return; }
             expenses.Insert(0, new ShopExpense { Date = date.Value.ToString("yyyy-MM-dd"), Category = expenseCategory.Text.Trim(), Details = expenseDetails.Text.Trim(), Amount = amount });
-            SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport();
+            SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport(); RefreshDashboard();
             expenseCategory.Clear(); expenseDetails.Clear(); expenseAmount.Clear();
         };
         p.Controls.Add(add);
@@ -192,7 +247,7 @@ public class MainForm : Form
         delete.Click += (_, _) =>
         {
             if (expenseGrid.CurrentRow?.DataBoundItem is ShopExpense ex && MessageBox.Show("Is expense ko delete karein?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
-            { expenses.Remove(ex); SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport(); }
+            { expenses.Remove(ex); SaveExpenses(); RefreshExpenseGrid(); RefreshProfitReport(); RefreshDashboard(); }
         };
         p.Controls.Add(delete);
         RefreshExpenseGrid();
@@ -260,7 +315,7 @@ public class MainForm : Form
         var b = ReadForm(); if (!ValidateBooking(b)) return;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
-        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport();
+        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
         MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Aap ise Booking History se kabhi bhi print kar sakte hain.", "Saved");
         ClearForm();
     }
@@ -315,7 +370,7 @@ public class MainForm : Form
     {
         if (grid.CurrentRow?.DataBoundItem is not Booking b) return;
         if (MessageBox.Show($"Bill {b.BillNo} delete karein?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshProfitReport();
+        bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
     }
 
     void ExportBackup()
