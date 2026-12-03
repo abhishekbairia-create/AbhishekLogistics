@@ -122,15 +122,15 @@ public class MainForm : Form
             panel.Controls.Add(c); inputs[keys[i]] = c;
         }
         var buttons = new FlowLayoutPanel { Location = new Point(22, startY + 8 * rowH + 8), AutoSize = true, WrapContents = true };
-        var savePrint = new Button { Text = "Save Booking & Print A4 Bill", BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White, Width = 220, Height = 42 };
-        savePrint.Click += (_, _) => SaveAndPrint();
+        var save = new Button { Text = "Save Booking", BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White, Width = 150, Height = 42 };
+        save.Click += (_, _) => SaveBooking();
         var print = new Button { Text = "Print Bill", Width = 120, Height = 42 };
         print.Click += (_, _) => { var b = ReadForm(); if (ValidateBooking(b)) PrintBooking(b); };
         var clear = new Button { Text = "Clear Form", Width = 120, Height = 42 };
         clear.Click += (_, _) => ClearForm();
         var backup = new Button { Text = "Export Backup", Width = 130, Height = 42 };
         backup.Click += (_, _) => ExportBackup();
-        buttons.Controls.AddRange(new Control[] { savePrint, print, clear, backup });
+        buttons.Controls.AddRange(new Control[] { save, print, clear, backup });
         panel.Controls.Add(buttons);
         SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd"));
         SetInput("BillNo", NextBillNo());
@@ -255,12 +255,14 @@ public class MainForm : Form
         return true;
     }
 
-    void SaveAndPrint()
+    void SaveBooking()
     {
         var b = ReadForm(); if (!ValidateBooking(b)) return;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
-        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); PrintBooking(b); ClearForm();
+        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport();
+        MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Aap ise Booking History se kabhi bhi print kar sakte hain.", "Saved");
+        ClearForm();
     }
 
     void ClearForm()
