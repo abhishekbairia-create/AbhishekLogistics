@@ -1,5 +1,4 @@
-
-name: Build Windows EXE
+name: Build Abhishek Logistics Installer
 
 on:
   workflow_dispatch:
@@ -9,21 +8,26 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
-      - name: Download source
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Install .NET
+      - name: Install .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
-      - name: Build Windows EXE
+      - name: Publish self-contained app
         run: dotnet publish AbhishekLogistics.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 
-      - name: Upload EXE
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build Setup.exe
+        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer.iss'
+
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: AbhishekLogistics-Windows-EXE
-          path: bin/Release/net8.0-windows/win-x64/publish/AbhishekLogistics.exe
+          name: AbhishekLogistics-Setup-Windows-x64
+          path: Output/AbhishekLogistics-Setup.exe
