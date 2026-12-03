@@ -1,3 +1,4 @@
+
 ; Abhishek Logistics Windows Installer
 #define MyAppName "Abhishek Logistics"
 #define MyAppVersion "1.1.0"
@@ -21,7 +22,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"; Flags: checked
+Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
 
 [Files]
 Source: "bin\Release\net8.0-windows\win-x64\publish\AbhishekLogistics.exe"; DestDir: "{app}"; Flags: ignoreversion
