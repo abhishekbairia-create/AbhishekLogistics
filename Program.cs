@@ -404,7 +404,7 @@ public class MainForm : Form
                 bookings.Clear(); foreach (var b in bList) bookings.Add(b);
                 expenses.Clear(); foreach (var e in eList) expenses.Add(e);
             }
-            SaveBookings(); SaveExpenses(); RefreshGrid(); RefreshExpenseGrid(); RefreshProfitReport();
+            SaveBookings(); SaveExpenses(); RefreshGrid(); RefreshExpenseGrid(); RefreshProfitReport(); RefreshDashboard();
             MessageBox.Show("Backup restore ho gaya.");
         }
         catch (Exception ex) { MessageBox.Show("Backup import nahi hua: " + ex.Message); }
