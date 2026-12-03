@@ -77,12 +77,12 @@ public class MainForm : Form
         LoadExpenses();
         printDoc.PrintPage += PrintDoc_PrintPage;
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.FromArgb(18, 61, 112) };
-        var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 7) };
-        var sub = new Label { Text = "DTDC  |  DELHIVERY COURIER BOOKING & BILLING     •     7071919194", ForeColor = Color.White, AutoSize = true, Location = new Point(25, 43) };
+        var header = new Panel { Dock = DockStyle.Top, Height = 86, BackColor = Color.FromArgb(18, 61, 112) };
+        var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 8) };
+        var sub = new Label { Text = "DTDC  |  DELHIVERY COURIER BOOKING & BILLING     •     7071919194", ForeColor = Color.FromArgb(220,235,250), AutoSize = true, Location = new Point(25, 48) };
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
+        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(8, 5), Appearance = TabAppearance.FlatButtons, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(0, 1) };
         var dashboardTab = new TabPage("  Dashboard  ") { BackColor = BackColor };
         var entryTab = new TabPage("  New Booking  ") { BackColor = BackColor };
         var historyTab = new TabPage("  Booking History  ") { BackColor = BackColor };
@@ -90,36 +90,45 @@ public class MainForm : Form
         var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
         tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab });
 
-        // Large, always-visible navigation buttons make every section easy to find.
+        // Left navigation sidebar: simple, large buttons for quick shop use.
+        var sideNav = new Panel { Dock = DockStyle.Left, Width = 205, BackColor = Color.FromArgb(15, 39, 70), Padding = new Padding(10, 18, 10, 10) };
+        var navCaption = new Label { Text = "MAIN MENU", ForeColor = Color.FromArgb(160,190,220), Font = new Font("Segoe UI", 9, FontStyle.Bold), Dock = DockStyle.Top, Height = 34, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,0,0) };
+        sideNav.Controls.Add(navCaption);
+        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent };
+        sideNav.Controls.Add(navPanel);
         var navItems = new (string Text, TabPage Page)[]
         {
-            ("DASHBOARD", dashboardTab),
-            ("NEW BOOKING", entryTab),
-            ("BOOKING HISTORY", historyTab),
-            ("SHOP EXPENSES", expenseTab),
-            ("PROFIT REPORT", reportTab)
+            ("  Dashboard", dashboardTab),
+            ("  New Booking", entryTab),
+            ("  Booking History", historyTab),
+            ("  Shop Expenses", expenseTab),
+            ("  Profit & Loss", reportTab)
         };
-        int navX = 18;
         foreach (var item in navItems)
         {
             var navButton = new Button
             {
                 Text = item.Text,
-                Location = new Point(navX, 78),
-                Size = new Size(170, 36),
+                Width = 178,
+                Height = 49,
+                Margin = new Padding(0, 5, 0, 5),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.White,
-                ForeColor = Color.FromArgb(18, 61, 112),
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                BackColor = Color.FromArgb(25, 57, 92),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleLeft,
                 Cursor = Cursors.Hand
             };
             navButton.FlatAppearance.BorderSize = 0;
+            navButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(38, 83, 130);
             navButton.Click += (_, _) => tabs.SelectedTab = item.Page;
-            header.Controls.Add(navButton);
-            navX += 178;
+            navPanel.Controls.Add(navButton);
         }
 
-        Controls.Add(tabs); tabs.BringToFront(); header.BringToFront();
+        Controls.Add(tabs);
+        Controls.Add(sideNav);
+        Controls.Add(header);
+        header.BringToFront();
 
         BuildDashboard(dashboardTab);
         BuildEntry(entryTab);
