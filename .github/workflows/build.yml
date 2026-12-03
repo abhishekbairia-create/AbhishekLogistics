@@ -23,8 +23,26 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y
 
-      - name: Build Setup.exe
-        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      
+- name: Build Setup.exe
+  shell: powershell
+  run: |
+    $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+
+    if (!(Test-Path $iscc)) {
+      Write-Host "Searching for Inno Setup..."
+      $iscc = Get-ChildItem "C:\Program Files*" -Filter "ISCC.exe" -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty FullName
+    }
+
+    if (!$iscc -or !(Test-Path $iscc)) {
+      throw "Inno Setup ISCC.exe not found!"
+    }
+
+    Write-Host "Using Inno Setup: $iscc"
+    & $iscc installer.iss
+
+        
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
