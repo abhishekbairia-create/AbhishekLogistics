@@ -77,9 +77,9 @@ public class MainForm : Form
         LoadExpenses();
         printDoc.PrintPage += PrintDoc_PrintPage;
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.FromArgb(18, 61, 112) };
-        var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 10) };
-        var sub = new Label { Text = "DTDC  |  DELHIVERY COURIER BOOKING & BILLING     •     7071919194", ForeColor = Color.White, AutoSize = true, Location = new Point(25, 48) };
+        var header = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.FromArgb(18, 61, 112) };
+        var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 7) };
+        var sub = new Label { Text = "DTDC  |  DELHIVERY COURIER BOOKING & BILLING     •     7071919194", ForeColor = Color.White, AutoSize = true, Location = new Point(25, 43) };
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
@@ -89,6 +89,36 @@ public class MainForm : Form
         var expenseTab = new TabPage("  Shop Expenses  ") { BackColor = BackColor };
         var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
         tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab });
+
+        // Large, always-visible navigation buttons make every section easy to find.
+        var navItems = new (string Text, TabPage Page)[]
+        {
+            ("DASHBOARD", dashboardTab),
+            ("NEW BOOKING", entryTab),
+            ("BOOKING HISTORY", historyTab),
+            ("SHOP EXPENSES", expenseTab),
+            ("PROFIT REPORT", reportTab)
+        };
+        int navX = 18;
+        foreach (var item in navItems)
+        {
+            var navButton = new Button
+            {
+                Text = item.Text,
+                Location = new Point(navX, 78),
+                Size = new Size(170, 36),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(18, 61, 112),
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            navButton.FlatAppearance.BorderSize = 0;
+            navButton.Click += (_, _) => tabs.SelectedTab = item.Page;
+            header.Controls.Add(navButton);
+            navX += 178;
+        }
+
         Controls.Add(tabs); tabs.BringToFront(); header.BringToFront();
 
         BuildDashboard(dashboardTab);
