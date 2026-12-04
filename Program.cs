@@ -101,6 +101,8 @@ public class MainForm : Form
     readonly TextBox expenseDetails = new();
     readonly TextBox expenseAmount = new();
     Booking? printBooking;
+    List<Booking> printBookings = new();
+    bool printTwoPerPage;
     string? editingBillNo;
     TabControl? appTabs;
     TabPage? bookingEntryPage;
@@ -295,7 +297,7 @@ public class MainForm : Form
         var reload = new Button { Text = "Refresh", Location = new Point(325, 53), Width = 85 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
         var import = new Button { Text = "Import Backup", Location = new Point(418, 53), Width = 115 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
         grid.Location = new Point(14, 145); grid.Size = new Size(880, 500); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false;
+        grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = true;
         AddGridColumn("Bill No.", "BillNo", 95); AddGridColumn("Date", "Date", 85); AddGridColumn("Company", "Company", 85); AddGridColumn("AWB", "Awb", 120); AddGridColumn("Receiver", "Receiver", 120); AddGridColumn("Customer ₹", "Amount", 85); AddGridColumn("Courier Cost ₹", "CourierCost", 95); AddGridColumn("Profit ₹", "BookingProfit", 85);
         p.Controls.Add(grid);
         var actions = new FlowLayoutPanel { Location = new Point(14, 95), Size = new Size(880, 42), Anchor = AnchorStyles.Top | AnchorStyles.Left, WrapContents = false };
@@ -307,9 +309,11 @@ public class MainForm : Form
         printSelected.Click += (_, _) => { if (GetSelectedBooking() is Booking b) PrintBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
         var pdf = new Button { Text = "Save Selected PDF", Width = 135, Height = 36 };
         pdf.Click += (_, _) => { if (GetSelectedBooking() is Booking b) SaveBookingPdf(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
+        var printTwo = new Button { Text = "Print 2 Bookings (A4)", Width = 165, Height = 36 };
+        printTwo.Click += (_, _) => PrintTwoBookingsA4();
         var delete = new Button { Text = "Delete Selected", Width = 120, Height = 36 };
         delete.Click += (_, _) => DeleteSelected();
-        actions.Controls.Add(edit); actions.Controls.Add(open); actions.Controls.Add(printSelected); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
+        actions.Controls.Add(edit); actions.Controls.Add(open); actions.Controls.Add(printSelected); actions.Controls.Add(pdf); actions.Controls.Add(printTwo); actions.Controls.Add(delete); p.Controls.Add(actions);
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is Booking selected) PreviewBooking(selected); };
         RefreshGrid();
     }
@@ -725,6 +729,41 @@ public class MainForm : Form
         }
     }
 
+    void PrintTwoBookingsA4()
+    {
+        var selected = grid.SelectedRows.Cast<DataGridViewRow>()
+            .Select(r => r.DataBoundItem as Booking)
+            .Where(b => b != null).Cast<Booking>().ToList();
+        if (selected.Count != 2)
+        {
+            MessageBox.Show("A4 par print karne ke liye Ctrl daba kar bilkul 2 bookings select karein.", "Select 2 Bookings");
+            return;
+        }
+        try
+        {
+            printBookings = selected;
+            printTwoPerPage = true;
+            printDoc.DocumentName = "Abhishek Logistics - Two Booking A4";
+            printDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
+            printDoc.DefaultPageSettings.Landscape = false;
+            using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true };
+            if (dlg.ShowDialog(this) == DialogResult.OK)
+            {
+                printDoc.Print();
+                MessageBox.Show("Dono bookings ek A4 page par print ke liye bhej di gayi hain.", "Abhishek Logistics");
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("2 booking print nahi ho payi. " + ex.Message, "Print Error");
+        }
+        finally
+        {
+            printTwoPerPage = false;
+            printBookings.Clear();
+        }
+    }
+
     void SaveBookingPdf(Booking b)
     {
         try
@@ -756,6 +795,12 @@ public class MainForm : Form
 
     void PrintDoc_PrintPage(object? sender, PrintPageEventArgs e)
     {
+        if (printTwoPerPage)
+        {
+            DrawTwoBookingA4(e);
+            e.HasMorePages = false;
+            return;
+        }
         if (printBooking == null) return;
         var b = printBooking; var g = e.Graphics!;
         float x = e.MarginBounds.Left, y = e.MarginBounds.Top, w = e.MarginBounds.Width;
@@ -792,6 +837,66 @@ public class MainForm : Form
         y+=20; DrawCellText(g,"Please keep this receipt for future reference. Tracking updates are subject to courier company systems.",small,black,x,y,w,28,wrap);
         y+=55; g.DrawString("Customer Signature",normal,black,x,y); g.DrawString("Authorized Signature",normal,black,x+w-145,y); g.DrawString("Abhishek Logistics",bold,black,x+w-145,y+18);
         e.HasMorePages=false;
+    }
+
+    void DrawTwoBookingA4(PrintPageEventArgs e)
+    {
+        var g = e.Graphics!;
+        float x = e.MarginBounds.Left, y = e.MarginBounds.Top, w = e.MarginBounds.Width;
+        float halfH = (e.MarginBounds.Height - 18) / 2f;
+        using var blue = new SolidBrush(Color.FromArgb(18,61,112));
+        using var black = new SolidBrush(Color.Black);
+        using var pen = new Pen(Color.Black, 1);
+        using var cutPen = new Pen(Color.Gray, 1) { DashPattern = new float[] { 4, 4 } };
+        using var heading = new Font("Arial", 13, FontStyle.Bold);
+        using var bold = new Font("Arial", 8, FontStyle.Bold);
+        using var normal = new Font("Arial", 8);
+        using var small = new Font("Arial", 7);
+        using var big = new Font("Arial", 17, FontStyle.Bold);
+        using var headerBack = new SolidBrush(Color.FromArgb(238,244,251));
+        using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
+
+        DrawOneBookingHalf(g, printBookings[0], x, y, w, halfH, blue, black, pen, heading, bold, normal, small, big, headerBack, wrap);
+        float cutY = y + halfH + 9;
+        g.DrawLine(cutPen, x, cutY, x + w, cutY);
+        DrawOneBookingHalf(g, printBookings[1], x, cutY + 9, w, halfH, blue, black, pen, heading, bold, normal, small, big, headerBack, wrap);
+    }
+
+    static void DrawOneBookingHalf(Graphics g, Booking b, float x, float y, float w, float h,
+        Brush blue, Brush black, Pen pen, Font heading, Font bold, Font normal, Font small, Font big, Brush headerBack, StringFormat wrap)
+    {
+        g.DrawRectangle(pen, x, y, w, h);
+        float pad = 9, gap = 10, colW = (w - 2 * pad - gap) / 2;
+        float lx = x + pad, rx = lx + colW + gap, top = y + 7;
+        g.DrawString("ABHISHEK LOGISTICS", heading, blue, lx, top);
+        DrawCellText(g, "CUSTOMER BILL  |  " + b.Company, bold, black, lx, top + 23, colW, 16, wrap);
+        DrawCellText(g, "Bill: " + b.BillNo + "     Date: " + b.Date, small, black, lx, top + 40, colW, 16, wrap);
+        g.DrawLine(pen, lx, top + 58, lx + colW, top + 58);
+        DrawCellText(g, "SENDER: " + b.Sender, bold, black, lx, top + 64, colW, 18, wrap);
+        DrawCellText(g, b.SenderMobile + "  " + b.SenderAddress, small, black, lx, top + 83, colW, 43, wrap);
+        DrawCellText(g, "RECEIVER: " + b.Receiver, bold, black, lx, top + 130, colW, 18, wrap);
+        DrawCellText(g, b.ReceiverMobile + "  " + b.ReceiverAddress, small, black, lx, top + 149, colW, 55, wrap);
+        g.DrawLine(pen, lx, top + 208, lx + colW, top + 208);
+        DrawCellText(g, "AWB: " + b.Awb, bold, black, lx, top + 214, colW, 20, wrap);
+        DrawCellText(g, "Destination: " + b.Destination, small, black, lx, top + 236, colW, 18, wrap);
+        DrawCellText(g, "Weight: " + b.Weight + " Kg   Service: " + b.Service, small, black, lx, top + 255, colW, 22, wrap);
+        DrawCellText(g, "Total: ₹" + b.Amount.ToString("0.00") + "   Received: ₹" + (b.AmountReceived ?? b.Amount).ToString("0.00"), bold, black, lx, top + 280, colW, 22, wrap);
+        DrawCellText(g, "Balance Due: ₹" + b.DueAmount.ToString("0.00"), bold, black, lx, top + 304, colW, 20, wrap);
+        DrawCellText(g, "Customer copy - Thank you", small, black, lx, top + 330, colW, 18, wrap);
+
+        g.DrawRectangle(pen, rx, top, colW, h - 16);
+        g.FillRectangle(headerBack, rx + 1, top + 1, colW - 2, 25);
+        DrawCellText(g, "SHIPPING LABEL", bold, blue, rx + 7, top + 5, colW - 14, 17, wrap);
+        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  " + b.Service, bold, black, rx + 8, top + 34, colW - 16, 18, wrap);
+        DrawCellText(g, "SHIP TO", bold, blue, rx + 8, top + 60, colW - 16, 18, wrap);
+        DrawCellText(g, b.Receiver, heading, black, rx + 8, top + 82, colW - 16, 28, wrap);
+        DrawCellText(g, b.ReceiverMobile, normal, black, rx + 8, top + 113, colW - 16, 18, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, rx + 8, top + 135, colW - 16, 75, wrap);
+        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, rx + 8, top + 214, colW - 16, 22, wrap);
+        g.DrawLine(pen, rx + 8, top + 242, rx + colW - 8, top + 242);
+        DrawCellText(g, "TRACKING / AWB", small, black, rx + 8, top + 250, colW - 16, 16, wrap);
+        DrawCellText(g, b.Awb, big, black, rx + 8, top + 270, colW - 16, 34, wrap);
+        DrawCellText(g, "FROM: " + b.Sender + " | " + b.SenderMobile, small, black, rx + 8, top + 312, colW - 16, 30, wrap);
     }
 
     static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
