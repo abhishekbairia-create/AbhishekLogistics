@@ -138,10 +138,10 @@ public class MainForm : Form
         tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab, dueTab });
 
         // Left navigation sidebar: simple, large buttons for quick shop use.
-        var sideNav = new Panel { Dock = DockStyle.Left, Width = 205, BackColor = Color.FromArgb(15, 39, 70), Padding = new Padding(10, 18, 10, 10) };
+        var sideNav = new Panel { Dock = DockStyle.Left, Width = 235, BackColor = Color.FromArgb(15, 39, 70), Padding = new Padding(10, 18, 10, 10) };
         var navCaption = new Label { Text = "MAIN MENU", ForeColor = Color.FromArgb(160,190,220), Font = new Font("Segoe UI", 9, FontStyle.Bold), Dock = DockStyle.Top, Height = 34, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,0,0) };
         sideNav.Controls.Add(navCaption);
-        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent };
+        var navPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 390, Width = 215, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent };
         sideNav.Controls.Add(navPanel);
         var navItems = new (string Text, TabPage Page)[]
         {
@@ -157,7 +157,7 @@ public class MainForm : Form
             var navButton = new Button
             {
                 Text = item.Text,
-                Width = 178,
+                Width = 205,
                 Height = 49,
                 Margin = new Padding(0, 5, 0, 5),
                 FlatStyle = FlatStyle.Flat,
@@ -289,27 +289,32 @@ public class MainForm : Form
 
     void BuildHistory(TabPage page)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) }; page.Controls.Add(p);
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12) }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Saved Bookings / पुरानी बिलिंग", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(16, 15) });
-        search.Location = new Point(18, 55); search.Width = 420; search.PlaceholderText = "Search bill no., AWB, sender or receiver"; search.TextChanged += (_, _) => RefreshGrid(); p.Controls.Add(search);
-        var reload = new Button { Text = "Refresh", Location = new Point(450, 53), Width = 95 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
-        var import = new Button { Text = "Import Backup", Location = new Point(555, 53), Width = 125 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
-        grid.Location = new Point(18, 100); grid.Size = new Size(1080, 580); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        search.Location = new Point(14, 55); search.Width = 300; search.PlaceholderText = "Search bill no., AWB, sender or receiver"; search.TextChanged += (_, _) => RefreshGrid(); p.Controls.Add(search);
+        var reload = new Button { Text = "Refresh", Location = new Point(325, 53), Width = 85 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
+        var import = new Button { Text = "Import Backup", Location = new Point(418, 53), Width = 115 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
+        grid.Location = new Point(14, 145); grid.Size = new Size(880, 500); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = false;
-        AddGridColumn("Bill No.", "BillNo", 105); AddGridColumn("Date", "Date", 100); AddGridColumn("Company", "Company", 100); AddGridColumn("AWB", "Awb", 145); AddGridColumn("Receiver", "Receiver", 140); AddGridColumn("Customer ₹", "Amount", 90); AddGridColumn("Courier Cost ₹", "CourierCost", 100); AddGridColumn("Profit ₹", "BookingProfit", 90);
+        AddGridColumn("Bill No.", "BillNo", 95); AddGridColumn("Date", "Date", 85); AddGridColumn("Company", "Company", 85); AddGridColumn("AWB", "Awb", 120); AddGridColumn("Receiver", "Receiver", 120); AddGridColumn("Customer ₹", "Amount", 85); AddGridColumn("Courier Cost ₹", "CourierCost", 95); AddGridColumn("Profit ₹", "BookingProfit", 85);
         p.Controls.Add(grid);
-        var actions = new FlowLayoutPanel { Location = new Point(18, 690), AutoSize = true, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
-        var edit = new Button { Text = "Edit Selected", Width = 130, Height = 38 };
+        var actions = new FlowLayoutPanel { Location = new Point(14, 95), Size = new Size(880, 42), Anchor = AnchorStyles.Top | AnchorStyles.Left, WrapContents = false };
+        var edit = new Button { Text = "Edit Selected", Width = 115, Height = 36 };
         edit.Click += (_, _) => EditSelected();
-        var open = new Button { Text = "Print Selected Bill", Width = 170, Height = 38 };
-        open.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) PrintBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
-        var pdf = new Button { Text = "Save Selected PDF", Width = 160, Height = 38 };
-        pdf.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) SaveBookingPdf(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
-        var delete = new Button { Text = "Delete Selected", Width = 130, Height = 38 };
+        var open = new Button { Text = "Open / Preview Bill", Width = 145, Height = 36 };
+        open.Click += (_, _) => { if (GetSelectedBooking() is Booking b) PreviewBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
+        var printSelected = new Button { Text = "Print Bill", Width = 95, Height = 36 };
+        printSelected.Click += (_, _) => { if (GetSelectedBooking() is Booking b) PrintBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
+        var pdf = new Button { Text = "Save Selected PDF", Width = 135, Height = 36 };
+        pdf.Click += (_, _) => { if (GetSelectedBooking() is Booking b) SaveBookingPdf(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
+        var delete = new Button { Text = "Delete Selected", Width = 120, Height = 36 };
         delete.Click += (_, _) => DeleteSelected();
-        actions.Controls.Add(edit); actions.Controls.Add(open); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
+        actions.Controls.Add(edit); actions.Controls.Add(open); actions.Controls.Add(printSelected); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
+        grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is Booking selected) PreviewBooking(selected); };
         RefreshGrid();
     }
+
+    Booking? GetSelectedBooking() => grid.CurrentRow?.DataBoundItem as Booking ?? (grid.SelectedRows.Count > 0 ? grid.SelectedRows[0].DataBoundItem as Booking : null);
 
     void AddGridColumn(string heading, string property, int width) =>
         grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = heading, DataPropertyName = property, Width = width });
@@ -687,6 +692,18 @@ public class MainForm : Form
             MessageBox.Show("Backup restore ho gaya.");
         }
         catch (Exception ex) { MessageBox.Show("Backup import nahi hua: " + ex.Message); }
+    }
+
+    void PreviewBooking(Booking b)
+    {
+        try
+        {
+            printBooking = b;
+            printDoc.DocumentName = "Abhishek Logistics - " + b.BillNo;
+            using var preview = new PrintPreviewDialog { Document = printDoc, Width = 1000, Height = 750, StartPosition = FormStartPosition.CenterParent };
+            preview.ShowDialog(this);
+        }
+        catch (Exception ex) { MessageBox.Show("Bill preview nahi khul paya. " + ex.Message, "Preview Error"); }
     }
 
     void PrintBooking(Booking b)
