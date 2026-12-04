@@ -945,7 +945,15 @@ public class MainForm : Form
 
     static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
     {
-        g.DrawString(value ?? "",font,brush,new RectangleF(x,y,Math.Max(1,width),Math.Max(1,height)),format);
+        // Keep every text field inside its own allotted box, even when an address is very long.
+        var bounds = new RectangleF(x, y, Math.Max(1, width), Math.Max(1, height));
+        var state = g.Save();
+        try
+        {
+            g.SetClip(bounds, System.Drawing.Drawing2D.CombineMode.Intersect);
+            g.DrawString(value ?? "", font, brush, bounds, format);
+        }
+        finally { g.Restore(state); }
     }
 
     static void DrawBox(Graphics g,float x,float y,float w,float h,string heading,(string,string)[] lines,Font bold,Font normal,Pen pen,Brush blue)
