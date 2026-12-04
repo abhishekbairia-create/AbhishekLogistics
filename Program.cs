@@ -1,6 +1,10 @@
 using System.ComponentModel;
 using System.Drawing.Printing;
 using System.Text.Json;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using ZXing;
+using ZXing.Common;
 
 namespace AbhishekLogistics;
 
@@ -895,8 +899,40 @@ public class MainForm : Form
         DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, rx + 8, top + 214, colW - 16, 22, wrap);
         g.DrawLine(pen, rx + 8, top + 242, rx + colW - 8, top + 242);
         DrawCellText(g, "TRACKING / AWB", small, black, rx + 8, top + 250, colW - 16, 16, wrap);
-        DrawCellText(g, b.Awb, big, black, rx + 8, top + 270, colW - 16, 34, wrap);
-        DrawCellText(g, "FROM: " + b.Sender + " | " + b.SenderMobile, small, black, rx + 8, top + 312, colW - 16, 30, wrap);
+        DrawCellText(g, b.Awb, big, black, rx + 8, top + 270, colW - 16, 30, wrap);
+        DrawBarcode(g, b.Awb, rx + 8, top + 304, colW - 16, 43);
+        DrawCellText(g, "FROM: " + b.Sender + " | " + b.SenderMobile, small, black, rx + 8, top + 353, colW - 16, 30, wrap);
+    }
+
+    static void DrawBarcode(Graphics g, string awb, float x, float y, float width, float height)
+    {
+        if (string.IsNullOrWhiteSpace(awb)) return;
+        try
+        {
+            var writer = new BarcodeWriterPixelData
+            {
+                Format = BarcodeFormat.CODE_128,
+                Options = new EncodingOptions
+                {
+                    Width = Math.Max(180, (int)width * 2),
+                    Height = Math.Max(50, (int)height * 2),
+                    Margin = 4,
+                    PureBarcode = true
+                }
+            };
+            var pixels = writer.Write(awb.Trim());
+            using var bitmap = new Bitmap(pixels.Width, pixels.Height, PixelFormat.Format32bppRgb);
+            var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+            var data = bitmap.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+            try { Marshal.Copy(pixels.Pixels, 0, data.Scan0, pixels.Pixels.Length); }
+            finally { bitmap.UnlockBits(data); }
+            g.DrawImage(bitmap, new RectangleF(x, y, width, height));
+        }
+        catch
+        {
+            using var fallback = new Font("Arial", 7, FontStyle.Bold);
+            g.DrawString("Barcode unavailable - AWB: " + awb, fallback, Brushes.Black, x, y);
+        }
     }
 
     static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
