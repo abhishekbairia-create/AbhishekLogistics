@@ -872,6 +872,9 @@ public class MainForm : Form
         g.DrawRectangle(pen, x, y, w, h);
         float pad = 9, gap = 10, colW = (w - 2 * pad - gap) / 2;
         float lx = x + pad, rx = lx + colW + gap, top = y + 7;
+        // Keep every customer-bill element inside its own column.
+        var leftState = g.Save();
+        g.SetClip(new RectangleF(lx, top, colW, h - 14));
         g.DrawString("ABHISHEK LOGISTICS", heading, blue, lx, top);
         DrawCellText(g, "CUSTOMER BILL  |  " + b.Company, bold, black, lx, top + 23, colW, 16, wrap);
         DrawCellText(g, "Bill: " + b.BillNo + "     Date: " + b.Date, small, black, lx, top + 40, colW, 16, wrap);
@@ -887,7 +890,11 @@ public class MainForm : Form
         DrawCellText(g, "Total: ₹" + b.Amount.ToString("0.00") + "   Received: ₹" + (b.AmountReceived ?? b.Amount).ToString("0.00"), bold, black, lx, top + 280, colW, 22, wrap);
         DrawCellText(g, "Balance Due: ₹" + b.DueAmount.ToString("0.00"), bold, black, lx, top + 304, colW, 20, wrap);
         DrawCellText(g, "Customer copy - Thank you", small, black, lx, top + 330, colW, 18, wrap);
+        g.Restore(leftState);
 
+        // Keep receiver details and the generated barcode inside the shipping-label border.
+        var rightState = g.Save();
+        g.SetClip(new RectangleF(rx, top, colW, h - 16));
         g.DrawRectangle(pen, rx, top, colW, h - 16);
         g.FillRectangle(headerBack, rx + 1, top + 1, colW - 2, 25);
         DrawCellText(g, "SHIPPING LABEL", bold, blue, rx + 7, top + 5, colW - 14, 17, wrap);
@@ -902,6 +909,7 @@ public class MainForm : Form
         DrawCellText(g, b.Awb, big, black, rx + 8, top + 270, colW - 16, 30, wrap);
         DrawBarcode(g, b.Awb, rx + 8, top + 304, colW - 16, 43);
         DrawCellText(g, "FROM: " + b.Sender + " | " + b.SenderMobile, small, black, rx + 8, top + 353, colW - 16, 30, wrap);
+        g.Restore(rightState);
     }
 
     static void DrawBarcode(Graphics g, string awb, float x, float y, float width, float height)
