@@ -70,6 +70,9 @@ public class MainForm : Form
     readonly TextBox expenseDetails = new();
     readonly TextBox expenseAmount = new();
     Booking? printBooking;
+    string? editingBillNo;
+    TabControl? appTabs;
+    TabPage? bookingEntryPage;
     readonly PrintDocument printDoc = new();
 
     public MainForm()
@@ -92,8 +95,10 @@ public class MainForm : Form
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(8, 5), Appearance = TabAppearance.FlatButtons, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(0, 1) };
+        appTabs = tabs;
         var dashboardTab = new TabPage("  Dashboard  ") { BackColor = BackColor };
         var entryTab = new TabPage("  New Booking  ") { BackColor = BackColor };
+        bookingEntryPage = entryTab;
         var historyTab = new TabPage("  Booking History  ") { BackColor = BackColor };
         var expenseTab = new TabPage("  Shop Expenses  ") { BackColor = BackColor };
         var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
@@ -259,13 +264,15 @@ public class MainForm : Form
         AddGridColumn("Bill No.", "BillNo", 105); AddGridColumn("Date", "Date", 100); AddGridColumn("Company", "Company", 100); AddGridColumn("AWB", "Awb", 145); AddGridColumn("Receiver", "Receiver", 140); AddGridColumn("Customer ₹", "Amount", 90); AddGridColumn("Courier Cost ₹", "CourierCost", 100); AddGridColumn("Profit ₹", "BookingProfit", 90);
         p.Controls.Add(grid);
         var actions = new FlowLayoutPanel { Location = new Point(18, 690), AutoSize = true, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        var edit = new Button { Text = "Edit Selected", Width = 130, Height = 38 };
+        edit.Click += (_, _) => EditSelected();
         var open = new Button { Text = "Print Selected Bill", Width = 170, Height = 38 };
         open.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) PrintBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
         var pdf = new Button { Text = "Save Selected PDF", Width = 160, Height = 38 };
         pdf.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) SaveBookingPdf(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
         var delete = new Button { Text = "Delete Selected", Width = 130, Height = 38 };
         delete.Click += (_, _) => DeleteSelected();
-        actions.Controls.Add(open); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
+        actions.Controls.Add(edit); actions.Controls.Add(open); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
         RefreshGrid();
     }
 
@@ -371,6 +378,7 @@ public class MainForm : Form
     void SaveBooking()
     {
         var b = ReadForm(); if (!ValidateBooking(b)) return;
+        if (!string.IsNullOrWhiteSpace(editingBillNo)) b.BillNo = editingBillNo;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
         bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
@@ -380,7 +388,9 @@ public class MainForm : Form
 
     void ClearForm()
     {
+        editingBillNo = null;
         foreach (var kv in inputs) if (kv.Key != "Company" && kv.Key != "Service") kv.Value.Text = "";
+        if (inputs.TryGetValue("BillNo", out var billControl)) billControl.Enabled = true;
         ((ComboBox)inputs["Company"]).SelectedIndex = 0; ((ComboBox)inputs["Service"]).SelectedIndex = 0;
         SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd")); SetInput("BillNo", NextBillNo());
     }
@@ -423,6 +433,21 @@ public class MainForm : Form
     }
 
     void RefreshExpenseGrid() => expenseGrid.DataSource = new BindingList<ShopExpense>(expenses.ToList());
+
+    void EditSelected()
+    {
+        if (grid.CurrentRow?.DataBoundItem is not Booking b)
+        { MessageBox.Show("Pehle Booking History mein se ek booking select karein."); return; }
+        editingBillNo = b.BillNo;
+        SetInput("BillNo", b.BillNo); SetInput("Date", b.Date); SetInput("Company", b.Company); SetInput("Awb", b.Awb);
+        SetInput("Sender", b.Sender); SetInput("SenderMobile", b.SenderMobile); SetInput("SenderAddress", b.SenderAddress);
+        SetInput("Receiver", b.Receiver); SetInput("ReceiverMobile", b.ReceiverMobile); SetInput("ReceiverAddress", b.ReceiverAddress);
+        SetInput("Destination", b.Destination); SetInput("Weight", b.Weight); SetInput("Service", b.Service);
+        SetInput("Amount", b.Amount.ToString("0.##")); SetInput("CourierCost", b.CourierCost.ToString("0.##")); SetInput("Remarks", b.Remarks);
+        if (inputs.TryGetValue("BillNo", out var billControl)) billControl.Enabled = false;
+        if (appTabs != null && bookingEntryPage != null) appTabs.SelectedTab = bookingEntryPage;
+        MessageBox.Show("Booking details New Booking tab mein khul gayi hain. Badlav karke Save Booking dabayein. Bill No. same rahega.", "Edit Booking");
+    }
 
     void DeleteSelected()
     {
@@ -590,28 +615,62 @@ public class MainForm : Form
     void PrintDoc_PrintPage(object? sender, PrintPageEventArgs e)
     {
         if (printBooking == null) return;
-        var b = printBooking; var g = e.Graphics!; float x = e.MarginBounds.Left, y = e.MarginBounds.Top; float w = e.MarginBounds.Width;
-        using var blue = new SolidBrush(Color.FromArgb(18,61,112)); using var black = new SolidBrush(Color.Black);
-        using var pen = new Pen(Color.Black, 1); using var titleFont = new Font("Arial", 21, FontStyle.Bold);
-        using var bold = new Font("Arial", 10, FontStyle.Bold); using var normal = new Font("Arial", 10);
-        g.DrawString("ABHISHEK LOGISTICS", titleFont, blue, x, y); g.DrawString("DTDC  |  DELHIVERY COURIER SERVICES", normal, black, x, y+35);
-        g.DrawString("Mobile: 7071919194", normal, black, x, y+53);
-        g.DrawString("COURIER RECEIPT", bold, blue, x+w-150, y+5);
-        g.DrawString("Bill No.: "+b.BillNo, normal, black, x+w-150, y+25); g.DrawString("Date: "+b.Date, normal, black, x+w-150, y+43);
-        y += 90; g.DrawLine(new Pen(Color.FromArgb(18,61,112),3),x,y,x+w,y); y+=18;
-        g.DrawString("BOOKING RECEIPT", bold, blue, x+w/2-60, y); y+=35;
-        DrawBox(g, x,y,w/2-8,155,"SENDER / FROM",new[]{("Name",b.Sender),("Mobile",b.SenderMobile),("Address",b.SenderAddress)},bold,normal,pen,blue);
-        DrawBox(g, x+w/2+8,y,w/2-8,155,"RECEIVER / TO",new[]{("Name",b.Receiver),("Mobile",b.ReceiverMobile),("Address",b.ReceiverAddress)},bold,normal,pen,blue); y+=175;
-        string[,] rows = {{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Amount Paid","₹ "+b.Amount.ToString("0.00")},{"Remarks",b.Remarks,"",""}};
-        for(int r=0;r<4;r++){float rh=43;g.DrawRectangle(pen,x,y,w,rh);g.DrawLine(pen,x+w*.25f,y,x+w*.25f,y+rh);g.DrawLine(pen,x+w*.5f,y,x+w*.5f,y+rh);g.DrawLine(pen,x+w*.75f,y,x+w*.75f,y+rh);g.DrawString(rows[r,0],bold,black,x+6,y+13);g.DrawString(rows[r,1],normal,black,x+w*.25f+6,y+13);g.DrawString(rows[r,2],bold,black,x+w*.5f+6,y+13);g.DrawString(rows[r,3],normal,black,x+w*.75f+6,y+13);y+=rh;}
-        y+=25; g.DrawString("Please keep this receipt for future reference. Tracking updates are subject to courier company systems.",new Font("Arial",8),black,x,y);
-        y+=100;g.DrawString("Customer Signature",normal,black,x,y);g.DrawString("Authorized Signature",normal,black,x+w-150,y);g.DrawString("Abhishek Logistics",bold,black,x+w-150,y+22);
+        var b = printBooking; var g = e.Graphics!;
+        float x = e.MarginBounds.Left, y = e.MarginBounds.Top, w = e.MarginBounds.Width;
+        using var blue = new SolidBrush(Color.FromArgb(18,61,112));
+        using var black = new SolidBrush(Color.Black);
+        using var border = new Pen(Color.Black, 1);
+        using var titleFont = new Font("Arial", 19, FontStyle.Bold);
+        using var bold = new Font("Arial", 9, FontStyle.Bold);
+        using var normal = new Font("Arial", 9);
+        using var small = new Font("Arial", 7.5f);
+        using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
+        g.DrawString("ABHISHEK LOGISTICS", titleFont, blue, x, y);
+        g.DrawString("DTDC  |  DELHIVERY COURIER SERVICES", normal, black, x, y+31);
+        g.DrawString("Mobile: 7071919194", normal, black, x, y+48);
+        DrawCellText(g,"COURIER RECEIPT",bold,blue,x+w-155,y+2,155,18,wrap);
+        DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x+w-155,y+22,155,18,wrap);
+        DrawCellText(g,"Date: "+b.Date,normal,black,x+w-155,y+40,155,18,wrap);
+        y+=78; g.DrawLine(new Pen(Color.FromArgb(18,61,112),2),x,y,x+w,y); y+=12;
+        DrawCellText(g,"BOOKING RECEIPT",bold,blue,x,y,w,18,wrap); y+=25;
+        float boxW=(w-14)/2;
+        DrawBox(g,x,y,boxW,142,"SENDER / FROM",new[]{("Name",b.Sender),("Mobile",b.SenderMobile),("Address",b.SenderAddress)},bold,normal,border,blue);
+        DrawBox(g,x+boxW+14,y,boxW,142,"RECEIVER / TO",new[]{("Name",b.Receiver),("Mobile",b.ReceiverMobile),("Address",b.ReceiverAddress)},bold,normal,border,blue);
+        y+=154;
+        string[,] rows={{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Amount Paid","₹ "+b.Amount.ToString("0.00")},{"Remarks",b.Remarks,"",""}};
+        float[] heights={38,42,38,58}; float[] widths={.22f,.28f,.22f,.28f};
+        for(int r=0;r<4;r++){
+            float rh=heights[r],c1=w*widths[0],c2=w*widths[1],c3=w*widths[2];
+            g.DrawRectangle(border,x,y,w,rh); g.DrawLine(border,x+c1,y,x+c1,y+rh); g.DrawLine(border,x+c1+c2,y,x+c1+c2,y+rh); g.DrawLine(border,x+c1+c2+c3,y,x+c1+c2+c3,y+rh);
+            DrawCellText(g,rows[r,0],bold,black,x+5,y+4,c1-10,rh-8,wrap);
+            DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+4,c2-10,rh-8,wrap);
+            DrawCellText(g,rows[r,2],bold,black,x+c1+c2+5,y+4,c3-10,rh-8,wrap);
+            DrawCellText(g,rows[r,3],normal,black,x+c1+c2+c3+5,y+4,w-c1-c2-c3-10,rh-8,wrap); y+=rh;
+        }
+        y+=20; DrawCellText(g,"Please keep this receipt for future reference. Tracking updates are subject to courier company systems.",small,black,x,y,w,28,wrap);
+        y+=55; g.DrawString("Customer Signature",normal,black,x,y); g.DrawString("Authorized Signature",normal,black,x+w-145,y); g.DrawString("Abhishek Logistics",bold,black,x+w-145,y+18);
         e.HasMorePages=false;
+    }
+
+    static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
+    {
+        g.DrawString(value ?? "",font,brush,new RectangleF(x,y,Math.Max(1,width),Math.Max(1,height)),format);
     }
 
     static void DrawBox(Graphics g,float x,float y,float w,float h,string heading,(string,string)[] lines,Font bold,Font normal,Pen pen,Brush blue)
     {
-        using var black=new SolidBrush(Color.Black);g.DrawRectangle(pen,x,y,w,h);g.FillRectangle(new SolidBrush(Color.FromArgb(238,244,251)),x+1,y+1,w-2,25);g.DrawString(heading,bold,blue,x+8,y+6);
-        float yy=y+36;foreach(var item in lines){g.DrawString(item.Item1+":",bold,black,x+8,yy);yy+=17;g.DrawString(item.Item2,normal,black,x+8,yy);yy+=22;}
+        using var black=new SolidBrush(Color.Black);
+        using var headerBack=new SolidBrush(Color.FromArgb(238,244,251));
+        using var format=new StringFormat { Trimming=StringTrimming.EllipsisWord, FormatFlags=StringFormatFlags.LineLimit };
+        g.DrawRectangle(pen,x,y,w,h); g.FillRectangle(headerBack,x+1,y+1,w-2,24);
+        DrawCellText(g,heading,bold,blue,x+7,y+4,w-14,17,format);
+        float yy=y+30;
+        foreach(var item in lines){
+            DrawCellText(g,item.Item1+":",bold,black,x+7,yy,w-14,15,format); yy+=14;
+            float available=Math.Max(16,y+h-yy-5);
+            float textHeight=item.Item1.Equals("Address",StringComparison.OrdinalIgnoreCase)?Math.Min(available,48):Math.Min(available,20);
+            DrawCellText(g,item.Item2,normal,black,x+7,yy,w-14,textHeight,format); yy+=textHeight+3;
+            if(yy>=y+h-4) break;
+        }
     }
 }
