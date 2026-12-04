@@ -20,6 +20,8 @@ public class Booking
     public string Weight { get; set; } = "";
     public string Service { get; set; } = "Surface";
     public decimal Amount { get; set; }
+    public decimal? AmountReceived { get; set; }
+    public decimal DueAmount => Math.Max(0, Amount - (AmountReceived ?? Amount));
     public decimal CourierCost { get; set; }
     public string Remarks { get; set; } = "";
     public decimal BookingProfit => Amount - CourierCost;
@@ -31,6 +33,31 @@ public class ShopExpense
     public string Category { get; set; } = "";
     public string Details { get; set; } = "";
     public decimal Amount { get; set; }
+}
+
+public class CustomerDue
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Date { get; set; } = DateTime.Today.ToString("yyyy-MM-dd");
+    public string Customer { get; set; } = "";
+    public string Mobile { get; set; } = "";
+    public string Details { get; set; } = "";
+    public decimal TotalAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal DueAmount => Math.Max(0, TotalAmount - PaidAmount);
+}
+
+public class DueRow
+{
+    public string Source { get; set; } = "";
+    public string Key { get; set; } = "";
+    public string Customer { get; set; } = "";
+    public string Mobile { get; set; } = "";
+    public string Date { get; set; } = "";
+    public string Details { get; set; } = "";
+    public decimal Total { get; set; }
+    public decimal Received { get; set; }
+    public decimal Due { get; set; }
 }
 
 public class AppSettings
@@ -53,10 +80,14 @@ public class MainForm : Form
     readonly string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AbhishekLogistics");
     string DataFile => Path.Combine(dataDir, "bookings.json");
     string ExpenseFile => Path.Combine(dataDir, "expenses.json");
+    string DueFile => Path.Combine(dataDir, "customer_dues.json");
     string SettingsFile => Path.Combine(dataDir, "settings.json");
     string driveFolder = "";
     readonly BindingList<Booking> bookings = new();
     readonly BindingList<ShopExpense> expenses = new();
+    readonly BindingList<CustomerDue> manualDues = new();
+    readonly DataGridView dueGrid = new();
+    readonly TextBox dueCustomer = new(), dueMobile = new(), dueDetails = new(), dueTotal = new();
     readonly Dictionary<string, Control> inputs = new();
     readonly DataGridView grid = new();
     readonly DataGridView expenseGrid = new();
@@ -86,6 +117,7 @@ public class MainForm : Form
         LoadSettings();
         LoadBookings();
         LoadExpenses();
+        LoadManualDues();
         printDoc.PrintPage += PrintDoc_PrintPage;
         FormClosing += (_, _) => AutomaticDriveBackup();
 
@@ -102,7 +134,8 @@ public class MainForm : Form
         var historyTab = new TabPage("  Booking History  ") { BackColor = BackColor };
         var expenseTab = new TabPage("  Shop Expenses  ") { BackColor = BackColor };
         var reportTab = new TabPage("  Profit Report  ") { BackColor = BackColor };
-        tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab });
+        var dueTab = new TabPage("  Customer Due  ") { BackColor = BackColor };
+        tabs.TabPages.AddRange(new[] { dashboardTab, entryTab, historyTab, expenseTab, reportTab, dueTab });
 
         // Left navigation sidebar: simple, large buttons for quick shop use.
         var sideNav = new Panel { Dock = DockStyle.Left, Width = 205, BackColor = Color.FromArgb(15, 39, 70), Padding = new Padding(10, 18, 10, 10) };
@@ -116,7 +149,8 @@ public class MainForm : Form
             ("  New Booking", entryTab),
             ("  Booking History", historyTab),
             ("  Shop Expenses", expenseTab),
-            ("  Profit & Loss", reportTab)
+            ("  Profit & Loss", reportTab),
+            ("  Customer Due", dueTab)
         };
         foreach (var item in navItems)
         {
@@ -149,6 +183,7 @@ public class MainForm : Form
         BuildHistory(historyTab);
         BuildExpenses(expenseTab);
         BuildProfitReport(reportTab);
+        BuildCustomerDue(dueTab);
         RefreshDashboard();
     }
 
@@ -214,8 +249,8 @@ public class MainForm : Form
         page.Controls.Add(panel);
         panel.Controls.Add(new Label { Text = "New Courier Booking", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 15) });
 
-        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Courier Company Cost (₹)", "Remarks" };
-        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "CourierCost", "Remarks" };
+        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Amount Received (₹)", "Courier Company Cost (₹)", "Remarks" };
+        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "AmountReceived", "CourierCost", "Remarks" };
         int startY = 62, colW = 470, gap = 28, rowH = 68;
         for (int i = 0; i < names.Length; i++)
         {
@@ -362,6 +397,7 @@ public class MainForm : Form
         Receiver=GetInput("Receiver"), ReceiverMobile=GetInput("ReceiverMobile"), ReceiverAddress=GetInput("ReceiverAddress"),
         Destination=GetInput("Destination"), Weight=GetInput("Weight"), Service=GetInput("Service"),
         Amount=decimal.TryParse(GetInput("Amount"), out var a) ? a : 0,
+        AmountReceived=decimal.TryParse(GetInput("AmountReceived"), out var received) ? received : (decimal.TryParse(GetInput("Amount"), out var totalAmount) ? totalAmount : 0),
         CourierCost=decimal.TryParse(GetInput("CourierCost"), out var cc) ? cc : 0,
         Remarks=GetInput("Remarks")
     };
@@ -370,6 +406,8 @@ public class MainForm : Form
     {
         if (string.IsNullOrWhiteSpace(b.Sender) || string.IsNullOrWhiteSpace(b.Receiver) || b.Amount <= 0)
         { MessageBox.Show("Sender, Receiver aur Customer Amount bharna zaroori hai.", "Incomplete details"); return false; }
+        if (b.AmountReceived < 0 || b.AmountReceived > b.Amount)
+        { MessageBox.Show("Amount Received, Customer Amount se zyada nahi ho sakta."); return false; }
         if (b.CourierCost < 0)
         { MessageBox.Show("Courier Company Cost zero ya positive hona chahiye."); return false; }
         return true;
@@ -381,7 +419,7 @@ public class MainForm : Form
         if (!string.IsNullOrWhiteSpace(editingBillNo)) b.BillNo = editingBillNo;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
-        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
+        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
         MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Aap ise Booking History se kabhi bhi print kar sakte hain.", "Saved");
         ClearForm();
     }
@@ -413,6 +451,18 @@ public class MainForm : Form
         File.WriteAllText(DataFile, JsonSerializer.Serialize(bookings.ToList(), new JsonSerializerOptions { WriteIndented = true }));
     }
 
+    void LoadManualDues()
+    {
+        try { manualDues.Clear(); if (File.Exists(DueFile)) { var list = JsonSerializer.Deserialize<List<CustomerDue>>(File.ReadAllText(DueFile)) ?? new(); foreach (var d in list) manualDues.Add(d); } }
+        catch (Exception ex) { MessageBox.Show("Customer due data load nahi hua: " + ex.Message); }
+    }
+
+    void SaveManualDues()
+    {
+        Directory.CreateDirectory(dataDir);
+        File.WriteAllText(DueFile, JsonSerializer.Serialize(manualDues.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     void LoadExpenses()
     {
         try { expenses.Clear(); if (File.Exists(ExpenseFile)) { var list = JsonSerializer.Deserialize<List<ShopExpense>>(File.ReadAllText(ExpenseFile)) ?? new(); foreach (var e in list.OrderByDescending(x => x.Date)) expenses.Add(e); } }
@@ -434,6 +484,79 @@ public class MainForm : Form
 
     void RefreshExpenseGrid() => expenseGrid.DataSource = new BindingList<ShopExpense>(expenses.ToList());
 
+    void BuildCustomerDue(TabPage page)
+    {
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16), AutoScroll = true }; page.Controls.Add(p);
+        p.Controls.Add(new Label { Text = "Customer Due / ग्राहक का बकाया", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(18, 14) });
+        p.Controls.Add(new Label { Text = "Manual Due Entry — पुराना या अलग से बकाया दर्ज करें", Location = new Point(20, 58), AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+        void field(string label, Control c, int x, int width) { p.Controls.Add(new Label { Text = label, Location = new Point(x, 88), AutoSize = true }); c.SetBounds(x, 111, width, 27); p.Controls.Add(c); }
+        field("Customer Name", dueCustomer, 20, 190); field("Mobile", dueMobile, 225, 140); field("Details / Reason", dueDetails, 380, 260); field("Total Due ₹", dueTotal, 655, 130);
+        var add = new Button { Text = "Add Customer Due", Location = new Point(805, 108), Width = 165, Height = 34, BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White };
+        add.Click += (_, _) => {
+            if (string.IsNullOrWhiteSpace(dueCustomer.Text) || !decimal.TryParse(dueTotal.Text.Trim(), out var amount) || amount <= 0) { MessageBox.Show("Customer name aur sahi Due Amount bharein."); return; }
+            manualDues.Insert(0, new CustomerDue { Customer = dueCustomer.Text.Trim(), Mobile = dueMobile.Text.Trim(), Details = dueDetails.Text.Trim(), TotalAmount = amount, PaidAmount = 0 });
+            SaveManualDues(); RefreshDueGrid(); dueCustomer.Clear(); dueMobile.Clear(); dueDetails.Clear(); dueTotal.Clear();
+        }; p.Controls.Add(add);
+        dueGrid.SetBounds(20, 165, 1080, 470); dueGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        dueGrid.ReadOnly = true; dueGrid.AllowUserToAddRows = false; dueGrid.AutoGenerateColumns = false; dueGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; dueGrid.MultiSelect = false;
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Type", DataPropertyName = "Source", Width = 100 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Customer", DataPropertyName = "Customer", Width = 160 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Mobile", DataPropertyName = "Mobile", Width = 115 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 100 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Bill / Details", DataPropertyName = "Details", Width = 220 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Total ₹", DataPropertyName = "Total", Width = 100 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Received ₹", DataPropertyName = "Received", Width = 100 });
+        dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Remaining Due ₹", DataPropertyName = "Due", Width = 130 });
+        p.Controls.Add(dueGrid);
+        var pay = new Button { Text = "Record Payment Received", Location = new Point(20, 650), Width = 210, Height = 40, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        pay.Click += (_, _) => RecordDuePayment(); p.Controls.Add(pay);
+        var refresh = new Button { Text = "Refresh Due List", Location = new Point(245, 650), Width = 150, Height = 40, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        refresh.Click += (_, _) => RefreshDueGrid(); p.Controls.Add(refresh);
+        RefreshDueGrid();
+    }
+
+    void RefreshDueGrid()
+    {
+        var rows = new List<DueRow>();
+        foreach (var b in bookings.Where(x => x.DueAmount > 0)) rows.Add(new DueRow { Source = "Booking", Key = b.BillNo, Customer = b.Sender, Mobile = b.SenderMobile, Date = b.Date, Details = "Bill " + b.BillNo + " / AWB " + b.Awb, Total = b.Amount, Received = b.AmountReceived ?? b.Amount, Due = b.DueAmount });
+        foreach (var d in manualDues.Where(x => x.DueAmount > 0)) rows.Add(new DueRow { Source = "Manual", Key = d.Id, Customer = d.Customer, Mobile = d.Mobile, Date = d.Date, Details = d.Details, Total = d.TotalAmount, Received = d.PaidAmount, Due = d.DueAmount });
+        dueGrid.DataSource = new BindingList<DueRow>(rows.OrderByDescending(x => x.Date).ToList());
+    }
+
+    void RecordDuePayment()
+    {
+        if (dueGrid.CurrentRow?.DataBoundItem is not DueRow row) { MessageBox.Show("Pehle due list mein ek customer select karein."); return; }
+        var amount = PromptPaymentAmount(row.Due);
+        if (amount == null) return;
+        if (amount <= 0 || amount > row.Due) { MessageBox.Show("Payment amount 0 se zyada aur baaki due se kam ya barabar hona chahiye."); return; }
+        if (row.Source == "Booking")
+        {
+            var b = bookings.FirstOrDefault(x => x.BillNo == row.Key);
+            if (b != null) b.AmountReceived = (b.AmountReceived ?? b.Amount) + amount.Value;
+            SaveBookings(); RefreshGrid();
+        }
+        else
+        {
+            var d = manualDues.FirstOrDefault(x => x.Id == row.Key);
+            if (d != null) d.PaidAmount += amount.Value;
+            SaveManualDues();
+        }
+        RefreshDueGrid(); RefreshDashboard();
+        MessageBox.Show("Payment entry save ho gayi. Remaining due update ho gaya.");
+    }
+
+    decimal? PromptPaymentAmount(decimal maximum)
+    {
+        using var dialog = new Form { Text = "Payment Received", Width = 360, Height = 170, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
+        dialog.Controls.Add(new Label { Text = "Kitna paisa mila? (Maximum ₹" + maximum.ToString("N2") + ")", Left = 18, Top = 18, Width = 310 });
+        var input = new TextBox { Left = 18, Top = 48, Width = 305 }; dialog.Controls.Add(input);
+        var ok = new Button { Text = "Save Payment", Left = 118, Top = 82, Width = 105, DialogResult = DialogResult.OK }; dialog.Controls.Add(ok);
+        var cancel = new Button { Text = "Cancel", Left = 232, Top = 82, Width = 90, DialogResult = DialogResult.Cancel }; dialog.Controls.Add(cancel);
+        dialog.AcceptButton = ok; dialog.CancelButton = cancel;
+        if (dialog.ShowDialog(this) != DialogResult.OK) return null;
+        return decimal.TryParse(input.Text.Trim(), out var value) ? value : 0;
+    }
+
     void EditSelected()
     {
         if (grid.CurrentRow?.DataBoundItem is not Booking b)
@@ -443,7 +566,7 @@ public class MainForm : Form
         SetInput("Sender", b.Sender); SetInput("SenderMobile", b.SenderMobile); SetInput("SenderAddress", b.SenderAddress);
         SetInput("Receiver", b.Receiver); SetInput("ReceiverMobile", b.ReceiverMobile); SetInput("ReceiverAddress", b.ReceiverAddress);
         SetInput("Destination", b.Destination); SetInput("Weight", b.Weight); SetInput("Service", b.Service);
-        SetInput("Amount", b.Amount.ToString("0.##")); SetInput("CourierCost", b.CourierCost.ToString("0.##")); SetInput("Remarks", b.Remarks);
+        SetInput("Amount", b.Amount.ToString("0.##")); SetInput("AmountReceived", (b.AmountReceived ?? b.Amount).ToString("0.##")); SetInput("CourierCost", b.CourierCost.ToString("0.##")); SetInput("Remarks", b.Remarks);
         if (inputs.TryGetValue("BillNo", out var billControl)) billControl.Enabled = false;
         if (appTabs != null && bookingEntryPage != null) appTabs.SelectedTab = bookingEntryPage;
         MessageBox.Show("Booking details New Booking tab mein khul gayi hain. Badlav karke Save Booking dabayein. Bill No. same rahega.", "Edit Booking");
@@ -453,7 +576,7 @@ public class MainForm : Form
     {
         if (grid.CurrentRow?.DataBoundItem is not Booking b) return;
         if (MessageBox.Show($"Bill {b.BillNo} delete karein?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
+        bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
     }
 
     void LoadSettings()
@@ -504,7 +627,8 @@ public class MainForm : Form
             {
                 BackupDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 Bookings = bookings.ToList(),
-                Expenses = expenses.ToList()
+                Expenses = expenses.ToList(),
+                ManualDues = manualDues.ToList()
             };
             var json = JsonSerializer.Serialize(backup, new JsonSerializerOptions { WriteIndented = true });
             var latestPath = Path.Combine(driveFolder, "AbhishekLogistics_Latest_Backup.json");
@@ -532,7 +656,7 @@ public class MainForm : Form
         using var s = new SaveFileDialog { Filter = "JSON Backup|*.json", FileName = "AbhishekLogistics_Backup.json" };
         if (s.ShowDialog() == DialogResult.OK)
         {
-            var backup = new { Bookings = bookings.ToList(), Expenses = expenses.ToList() };
+            var backup = new { Bookings = bookings.ToList(), Expenses = expenses.ToList(), ManualDues = manualDues.ToList() };
             File.WriteAllText(s.FileName, JsonSerializer.Serialize(backup, new JsonSerializerOptions { WriteIndented = true }));
             MessageBox.Show("Booking aur expense backup export ho gaya.");
         }
@@ -557,8 +681,9 @@ public class MainForm : Form
                 var eList = root.TryGetProperty("Expenses", out var ee) ? ee.Deserialize<List<ShopExpense>>() ?? new() : new();
                 bookings.Clear(); foreach (var b in bList) bookings.Add(b);
                 expenses.Clear(); foreach (var e in eList) expenses.Add(e);
+                manualDues.Clear(); if (root.TryGetProperty("ManualDues", out var de)) { var dList = de.Deserialize<List<CustomerDue>>() ?? new(); foreach (var d in dList) manualDues.Add(d); }
             }
-            SaveBookings(); SaveExpenses(); RefreshGrid(); RefreshExpenseGrid(); RefreshProfitReport(); RefreshDashboard();
+            SaveBookings(); SaveExpenses(); SaveManualDues(); RefreshGrid(); RefreshExpenseGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
             MessageBox.Show("Backup restore ho gaya.");
         }
         catch (Exception ex) { MessageBox.Show("Backup import nahi hua: " + ex.Message); }
@@ -637,7 +762,7 @@ public class MainForm : Form
         DrawBox(g,x,y,boxW,142,"SENDER / FROM",new[]{("Name",b.Sender),("Mobile",b.SenderMobile),("Address",b.SenderAddress)},bold,normal,border,blue);
         DrawBox(g,x+boxW+14,y,boxW,142,"RECEIVER / TO",new[]{("Name",b.Receiver),("Mobile",b.ReceiverMobile),("Address",b.ReceiverAddress)},bold,normal,border,blue);
         y+=154;
-        string[,] rows={{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Amount Paid","₹ "+b.Amount.ToString("0.00")},{"Remarks",b.Remarks,"",""}};
+        string[,] rows={{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Total Amount","₹ "+b.Amount.ToString("0.00")},{"Amount Received","₹ "+(b.AmountReceived ?? b.Amount).ToString("0.00"),"Balance Due","₹ "+b.DueAmount.ToString("0.00")}};
         float[] heights={38,42,38,58}; float[] widths={.22f,.28f,.22f,.28f};
         for(int r=0;r<4;r++){
             float rh=heights[r],c1=w*widths[0],c2=w*widths[1],c3=w*widths[2];
