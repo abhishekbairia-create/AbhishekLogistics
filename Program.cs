@@ -220,11 +220,13 @@ public class MainForm : Form
         save.Click += (_, _) => SaveBooking();
         var print = new Button { Text = "Print Bill", Width = 120, Height = 42 };
         print.Click += (_, _) => { var b = ReadForm(); if (ValidateBooking(b)) PrintBooking(b); };
+        var savePdf = new Button { Text = "Save PDF", Width = 120, Height = 42 };
+        savePdf.Click += (_, _) => { var b = ReadForm(); if (ValidateBooking(b)) SaveBookingPdf(b); };
         var clear = new Button { Text = "Clear Form", Width = 120, Height = 42 };
         clear.Click += (_, _) => ClearForm();
         var backup = new Button { Text = "Export Backup", Width = 130, Height = 42 };
         backup.Click += (_, _) => ExportBackup();
-        buttons.Controls.AddRange(new Control[] { save, print, clear, backup });
+        buttons.Controls.AddRange(new Control[] { save, print, savePdf, clear, backup });
         panel.Controls.Add(buttons);
         SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd"));
         SetInput("BillNo", NextBillNo());
@@ -242,11 +244,13 @@ public class MainForm : Form
         AddGridColumn("Bill No.", "BillNo", 105); AddGridColumn("Date", "Date", 100); AddGridColumn("Company", "Company", 100); AddGridColumn("AWB", "Awb", 145); AddGridColumn("Receiver", "Receiver", 140); AddGridColumn("Customer ₹", "Amount", 90); AddGridColumn("Courier Cost ₹", "CourierCost", 100); AddGridColumn("Profit ₹", "BookingProfit", 90);
         p.Controls.Add(grid);
         var actions = new FlowLayoutPanel { Location = new Point(18, 690), AutoSize = true, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
-        var open = new Button { Text = "Open / Print Selected Bill", Width = 210, Height = 38 };
-        open.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) PrintBooking(b); };
+        var open = new Button { Text = "Print Selected Bill", Width = 170, Height = 38 };
+        open.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) PrintBooking(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
+        var pdf = new Button { Text = "Save Selected PDF", Width = 160, Height = 38 };
+        pdf.Click += (_, _) => { if (grid.CurrentRow?.DataBoundItem is Booking b) SaveBookingPdf(b); else MessageBox.Show("Pehle list se ek booking select karein."); };
         var delete = new Button { Text = "Delete Selected", Width = 130, Height = 38 };
         delete.Click += (_, _) => DeleteSelected();
-        actions.Controls.Add(open); actions.Controls.Add(delete); p.Controls.Add(actions);
+        actions.Controls.Add(open); actions.Controls.Add(pdf); actions.Controls.Add(delete); p.Controls.Add(actions);
         RefreshGrid();
     }
 
@@ -451,9 +455,50 @@ public class MainForm : Form
 
     void PrintBooking(Booking b)
     {
-        printBooking = b;
-        using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true };
-        if (dlg.ShowDialog() == DialogResult.OK) printDoc.Print();
+        try
+        {
+            printBooking = b;
+            printDoc.DocumentName = "Abhishek Logistics - " + b.BillNo;
+            using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true };
+            if (dlg.ShowDialog(this) == DialogResult.OK)
+            {
+                printDoc.Print();
+                MessageBox.Show("Print command bhej diya gaya hai. Printer ki status check karein.", "Abhishek Logistics");
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Print nahi ho paya. Printer connection aur driver check karein.\r\n\r\n" + ex.Message, "Print Error");
+        }
+    }
+
+    void SaveBookingPdf(Booking b)
+    {
+        try
+        {
+            printBooking = b;
+            using var save = new SaveFileDialog { Filter = "PDF File|*.pdf", FileName = (string.IsNullOrWhiteSpace(b.BillNo) ? "Courier-Bill" : b.BillNo) + ".pdf", Title = "Bill ko PDF mein save karein" };
+            if (save.ShowDialog(this) != DialogResult.OK) return;
+            var originalSettings = printDoc.PrinterSettings;
+            try
+            {
+                var pdfSettings = new PrinterSettings { PrinterName = "Microsoft Print to PDF", PrintToFile = true, PrintFileName = save.FileName };
+                if (!pdfSettings.IsValid)
+                {
+                    MessageBox.Show("Windows mein Microsoft Print to PDF printer nahi mila. Windows Settings > Printers mein ise enable karein.", "PDF Printer Missing");
+                    return;
+                }
+                printDoc.PrinterSettings = pdfSettings;
+                printDoc.DocumentName = "Abhishek Logistics - " + b.BillNo;
+                printDoc.Print();
+                MessageBox.Show("PDF save karne ka command bhej diya gaya hai. File check karein:\r\n" + save.FileName, "Save PDF");
+            }
+            finally { printDoc.PrinterSettings = originalSettings; }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("PDF save nahi ho paya.\r\n" + ex.Message, "PDF Error");
+        }
     }
 
     void PrintDoc_PrintPage(object? sender, PrintPageEventArgs e)
