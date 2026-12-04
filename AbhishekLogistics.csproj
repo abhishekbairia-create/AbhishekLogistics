@@ -9,4 +9,7 @@
     <AssemblyName>AbhishekLogistics</AssemblyName>
     <RootNamespace>AbhishekLogistics</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net" Version="0.16.10" />
+  </ItemGroup>
 </Project>
