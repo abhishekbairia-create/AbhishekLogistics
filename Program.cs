@@ -33,6 +33,11 @@ public class ShopExpense
     public decimal Amount { get; set; }
 }
 
+public class AppSettings
+{
+    public string GoogleDriveFolder { get; set; } = "";
+}
+
 static class Program
 {
     [STAThread]
@@ -48,6 +53,8 @@ public class MainForm : Form
     readonly string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AbhishekLogistics");
     string DataFile => Path.Combine(dataDir, "bookings.json");
     string ExpenseFile => Path.Combine(dataDir, "expenses.json");
+    string SettingsFile => Path.Combine(dataDir, "settings.json");
+    string driveFolder = "";
     readonly BindingList<Booking> bookings = new();
     readonly BindingList<ShopExpense> expenses = new();
     readonly Dictionary<string, Control> inputs = new();
@@ -73,9 +80,11 @@ public class MainForm : Form
         Font = new Font("Segoe UI", 9.5f);
         BackColor = Color.FromArgb(242, 246, 250);
         Directory.CreateDirectory(dataDir);
+        LoadSettings();
         LoadBookings();
         LoadExpenses();
         printDoc.PrintPage += PrintDoc_PrintPage;
+        FormClosing += (_, _) => AutomaticDriveBackup();
 
         var header = new Panel { Dock = DockStyle.Top, Height = 86, BackColor = Color.FromArgb(18, 61, 112) };
         var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 8) };
@@ -152,7 +161,13 @@ public class MainForm : Form
         AddDashboardCard(p, "DTDC पार्सल (आज)", dashDtdc, 578, 260);
         AddDashboardCard(p, "Delhivery पार्सल (आज)", dashDelhivery, 22, 420);
         AddDashboardCard(p, "इस महीने का NET PROFIT", dashMonthNet, 300, 420);
-        var refresh = new Button { Text = "Refresh Dashboard", Location = new Point(578, 455), Width = 190, Height = 42, BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White };
+        var driveSetup = new Button { Text = "Google Drive Folder Set Karein", Location = new Point(578, 455), Width = 235, Height = 42, BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White };
+        driveSetup.Click += (_, _) => ConfigureDriveFolder();
+        p.Controls.Add(driveSetup);
+        var driveBackup = new Button { Text = "Backup Now", Location = new Point(578, 505), Width = 190, Height = 42, BackColor = Color.FromArgb(30,125,75), ForeColor = Color.White };
+        driveBackup.Click += (_, _) => BackupToGoogleDrive(true);
+        p.Controls.Add(driveBackup);
+        var refresh = new Button { Text = "Refresh Dashboard", Location = new Point(578, 555), Width = 190, Height = 38 };
         refresh.Click += (_, _) => RefreshDashboard();
         p.Controls.Add(refresh);
     }
@@ -414,6 +429,77 @@ public class MainForm : Form
         if (grid.CurrentRow?.DataBoundItem is not Booking b) return;
         if (MessageBox.Show($"Bill {b.BillNo} delete karein?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshProfitReport(); RefreshDashboard();
+    }
+
+    void LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(SettingsFile))
+                driveFolder = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsFile))?.GoogleDriveFolder ?? "";
+        }
+        catch { driveFolder = ""; }
+    }
+
+    void SaveSettings()
+    {
+        File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new AppSettings { GoogleDriveFolder = driveFolder }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    void ConfigureDriveFolder()
+    {
+        using var picker = new FolderBrowserDialog
+        {
+            Description = "Google Drive for desktop ke andar apna Abhishek Logistics backup folder chunein. Agar Google Drive nahi dikh raha, pehle Google Drive for desktop install karke sign in karein.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true
+        };
+        if (!string.IsNullOrWhiteSpace(driveFolder) && Directory.Exists(driveFolder))
+            picker.SelectedPath = driveFolder;
+        if (picker.ShowDialog(this) != DialogResult.OK) return;
+        driveFolder = picker.SelectedPath;
+        SaveSettings();
+        MessageBox.Show("Google Drive backup folder set ho gaya. Ab Backup Now dabakar turant backup le sakte hain. Software band karne par bhi automatic backup hoga, jab Drive folder available hoga.", "Google Drive Setup");
+    }
+
+    void BackupToGoogleDrive(bool showMessage)
+    {
+        if (string.IsNullOrWhiteSpace(driveFolder) || !Directory.Exists(driveFolder))
+        {
+            if (showMessage)
+                MessageBox.Show("Pehle Dashboard par 'Google Drive Folder Set Karein' dabakar Google Drive ka folder select karein. Iske liye Google Drive for desktop install aur sign in hona chahiye.", "Google Drive Setup");
+            return;
+        }
+
+        try
+        {
+            SaveBookings();
+            SaveExpenses();
+            var backup = new
+            {
+                BackupDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                Bookings = bookings.ToList(),
+                Expenses = expenses.ToList()
+            };
+            var json = JsonSerializer.Serialize(backup, new JsonSerializerOptions { WriteIndented = true });
+            var latestPath = Path.Combine(driveFolder, "AbhishekLogistics_Latest_Backup.json");
+            var datedPath = Path.Combine(driveFolder, "AbhishekLogistics_Backup_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".json");
+            File.WriteAllText(latestPath, json);
+            File.WriteAllText(datedPath, json);
+            if (showMessage)
+                MessageBox.Show("Aapka booking aur expense data Google Drive folder mein backup ho gaya.\r\n\r\n" + latestPath, "Backup Successful");
+        }
+        catch (Exception ex)
+        {
+            if (showMessage)
+                MessageBox.Show("Google Drive backup nahi ho paya. Internet/Drive sync aur folder access check karein.\r\n\r\n" + ex.Message, "Backup Error");
+        }
+    }
+
+    void AutomaticDriveBackup()
+    {
+        if (!string.IsNullOrWhiteSpace(driveFolder) && Directory.Exists(driveFolder))
+            BackupToGoogleDrive(false);
     }
 
     void ExportBackup()
