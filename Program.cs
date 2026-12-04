@@ -945,15 +945,32 @@ public class MainForm : Form
 
     static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
     {
-        // Keep every text field inside its own allotted box, even when an address is very long.
+        // Wrap long addresses and reduce font size gradually to use the available box.
         var bounds = new RectangleF(x, y, Math.Max(1, width), Math.Max(1, height));
         var state = g.Save();
+        Font? fitted = null;
+        using var fitFormat = (StringFormat)format.Clone();
         try
         {
             g.SetClip(bounds, System.Drawing.Drawing2D.CombineMode.Intersect);
-            g.DrawString(value ?? "", font, brush, bounds, format);
+            fitFormat.Trimming = StringTrimming.None;
+            fitFormat.FormatFlags &= ~StringFormatFlags.LineLimit;
+            float size = font.Size;
+            do
+            {
+                fitted?.Dispose();
+                fitted = new Font(font.FontFamily, size, font.Style, GraphicsUnit.Point);
+                var measured = g.MeasureString(value ?? "", fitted, new SizeF(bounds.Width, 10000), fitFormat);
+                if (measured.Height <= bounds.Height || size <= 5.5f) break;
+                size = Math.Max(5.5f, size - 0.5f);
+            } while (true);
+            g.DrawString(value ?? "", fitted!, brush, bounds, fitFormat);
         }
-        finally { g.Restore(state); }
+        finally
+        {
+            fitted?.Dispose();
+            g.Restore(state);
+        }
     }
 
     static void DrawBox(Graphics g,float x,float y,float w,float h,string heading,(string,string)[] lines,Font bold,Font normal,Pen pen,Brush blue)
