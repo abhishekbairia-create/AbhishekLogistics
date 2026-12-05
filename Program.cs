@@ -203,10 +203,10 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
-        // Three courier/business wordmarks aligned together at the top-right of the dashboard.
-        AddDashboardBrandLogo(p, "ABHISHEK", "LOGISTICS", Color.FromArgb(18, 39, 78), Color.FromArgb(242, 111, 33), 545, 14, 112);
-        AddDashboardBrandLogo(p, "DTDC", "COURIER", Color.FromArgb(18, 61, 112), Color.FromArgb(220, 35, 45), 665, 14, 92);
-        AddDashboardBrandLogo(p, "DELHIVERY", "COURIER", Color.FromArgb(20, 20, 20), Color.FromArgb(226, 25, 45), 765, 14, 118);
+        // Exact logo images supplied by the shop owner, side-by-side at the top-right.
+        AddLogoImage(p, "abhishek-logistics.jpg", 545, 14, 112, 62);
+        AddLogoImage(p, "dtdc.jpg", 665, 14, 92, 62);
+        AddLogoImage(p, "delhivery.jpg", 765, 14, 118, 62);
 
         AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
         AddDashboardCard(p, "आज की बिक्री", dashSales, 300, 100);
@@ -225,6 +225,46 @@ public class MainForm : Form
         var refresh = new Button { Text = "Refresh Dashboard", Location = new Point(578, 555), Width = 190, Height = 38 };
         refresh.Click += (_, _) => RefreshDashboard();
         p.Controls.Add(refresh);
+    }
+
+    void AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
+        var picture = new PictureBox
+        {
+            Location = new Point(x, y),
+            Size = new Size(width, height),
+            BackColor = Color.White,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        if (File.Exists(path))
+        {
+            using var source = Image.FromFile(path);
+            picture.Image = new Bitmap(source);
+        }
+        parent.Controls.Add(picture);
+    }
+
+    Image? LoadCourierLogo(string fileName)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
+        if (!File.Exists(path)) return null;
+        using var source = Image.FromFile(path);
+        return new Bitmap(source);
+    }
+
+    void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
+    {
+        using var own = LoadCourierLogo("abhishek-logistics.jpg");
+        using var courier = LoadCourierLogo(
+            b.Company.Equals("DTDC", StringComparison.OrdinalIgnoreCase) ? "dtdc.jpg" :
+            b.Company.Equals("Delhivery", StringComparison.OrdinalIgnoreCase) ? "delhivery.jpg" : "");
+        float gap = 10;
+        float ownW = Math.Min(92, maxWidth * 0.38f);
+        float courierW = maxWidth - ownW - gap;
+        if (own != null) g.DrawImage(own, x, y, ownW, height);
+        if (courier != null) g.DrawImage(courier, x + ownW + gap, y, courierW, height);
     }
 
     void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
@@ -874,32 +914,32 @@ public class MainForm : Form
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
 
         g.DrawRectangle(pen, x, y, w, e.MarginBounds.Height);
-        DrawCellText(g, "ABHISHEK LOGISTICS", heading, blue, x + 7, y + 7, w - 14, 25, wrap);
-        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  COURIER SHIPPING LABEL", bold, black, x + 7, y + 35, w - 14, 18, wrap);
-        g.DrawLine(pen, x + 7, y + 58, x + w - 7, y + 58);
+        DrawBookingLogos(g, b, x + 8, y + 7, w - 16, 46);
+        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  COURIER SHIPPING LABEL", bold, black, x + 8, y + 55, w - 16, 18, wrap);
+        g.DrawLine(pen, x + 7, y + 78, x + w - 7, y + 78);
 
-        DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, x + 8, y + 65, w - 16, 17, wrap);
-        DrawCellText(g, b.Awb, heading, black, x + 8, y + 84, w - 16, 27, wrap);
-        DrawBarcode(g, b.Awb, x + 8, y + 115, w - 16, 54);
-        DrawCellText(g, b.Awb, bold, black, x + 8, y + 171, w - 16, 17, wrap);
-        g.DrawLine(pen, x + 7, y + 194, x + w - 7, y + 194);
+        DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, x + 8, y + 85, w - 16, 17, wrap);
+        DrawCellText(g, b.Awb, heading, black, x + 8, y + 104, w - 16, 27, wrap);
+        DrawBarcode(g, b.Awb, x + 8, y + 135, w - 16, 54);
+        DrawCellText(g, b.Awb, bold, black, x + 8, y + 191, w - 16, 17, wrap);
+        g.DrawLine(pen, x + 7, y + 214, x + w - 7, y + 214);
 
-        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, x + 8, y + 201, w - 16, 18, wrap);
-        DrawCellText(g, b.Receiver, heading, black, x + 8, y + 222, w - 16, 28, wrap);
-        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, x + 8, y + 252, w - 16, 18, wrap);
-        DrawCellText(g, b.ReceiverAddress, normal, black, x + 8, y + 272, w - 16, 65, wrap);
-        g.DrawLine(pen, x + 7, y + 341, x + w - 7, y + 341);
+        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, x + 8, y + 221, w - 16, 18, wrap);
+        DrawCellText(g, b.Receiver, heading, black, x + 8, y + 242, w - 16, 28, wrap);
+        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, x + 8, y + 292, w - 16, 18, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, x + 8, y + 292, w - 16, 65, wrap);
+        g.DrawLine(pen, x + 7, y + 361, x + w - 7, y + 361);
 
-        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, x + 8, y + 348, w - 16, 18, wrap);
-        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, x + 8, y + 368, w - 16, 30, wrap);
-        DrawCellText(g, b.SenderAddress, small, black, x + 8, y + 400, w - 16, 35, wrap);
-        g.DrawLine(pen, x + 7, y + 440, x + w - 7, y + 440);
+        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, x + 8, y + 388, w - 16, 18, wrap);
+        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, x + 8, y + 388, w - 16, 30, wrap);
+        DrawCellText(g, b.SenderAddress, small, black, x + 8, y + 420, w - 16, 35, wrap);
+        g.DrawLine(pen, x + 7, y + 460, x + w - 7, y + 460);
 
-        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, x + 8, y + 447, w - 16, 20, wrap);
-        DrawCellText(g, "WEIGHT: " + b.Weight + " KG     SERVICE: " + b.Service, bold, black, x + 8, y + 469, w - 16, 20, wrap);
-        DrawCellText(g, "BOOKING DATE: " + b.Date + "     REF: " + b.BillNo, small, black, x + 8, y + 492, w - 16, 18, wrap);
+        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, x + 8, y + 467, w - 16, 20, wrap);
+        DrawCellText(g, "WEIGHT: " + b.Weight + " KG     SERVICE: " + b.Service, bold, black, x + 8, y + 489, w - 16, 20, wrap);
+        DrawCellText(g, "BOOKING DATE: " + b.Date + "     REF: " + b.BillNo, small, black, x + 8, y + 532, w - 16, 18, wrap);
         if (!string.IsNullOrWhiteSpace(b.Remarks))
-            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, x + 8, y + 512, w - 16, 25, wrap);
+            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, x + 8, y + 532, w - 16, 25, wrap);
         DrawCellText(g, "HANDLE WITH CARE  |  ABHISHEK LOGISTICS", bold, blue, x + 8, y + e.MarginBounds.Height - 28, w - 16, 18, wrap);
         e.HasMorePages = false;
     }
@@ -1006,9 +1046,8 @@ public class MainForm : Form
         using var normal = new Font("Arial", 9);
         using var small = new Font("Arial", 7.5f);
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
-        g.DrawString("ABHISHEK LOGISTICS", titleFont, blue, x, y);
-        g.DrawString("DTDC  |  DELHIVERY COURIER SERVICES", normal, black, x, y+31);
-        g.DrawString("Mobile: 7071919194", normal, black, x, y+48);
+        DrawBookingLogos(g, b, x, y, 205, 58);
+        g.DrawString("Mobile: 7071919194", normal, black, x, y+58);
         DrawCellText(g,"COURIER RECEIPT",bold,blue,x+w-155,y+2,155,18,wrap);
         DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x+w-155,y+22,155,18,wrap);
         DrawCellText(g,"Date: "+b.Date,normal,black,x+w-155,y+40,155,18,wrap);
