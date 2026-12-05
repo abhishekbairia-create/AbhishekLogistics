@@ -328,7 +328,7 @@ public class MainForm : Form
             BackColor = Color.White,
             SizeMode = PictureBoxSizeMode.Zoom,
             BorderStyle = BorderStyle.FixedSingle,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
+            Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
         try
         {
