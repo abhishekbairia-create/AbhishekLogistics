@@ -302,30 +302,51 @@ public class MainForm : Form
 
     Image LoadResizedLogo(string fileName, int boxWidth, int boxHeight)
     {
-        // Load logos embedded inside the EXE so the installer cannot omit the Assets folder.
+        // Prefer an embedded image, but also support the Assets folder beside the EXE.
+        Image? sourceImage = null;
         var assembly = Assembly.GetExecutingAssembly();
         string? resourceName = assembly.GetManifestResourceNames()
             .FirstOrDefault(name => name.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase));
-        if (resourceName == null)
-            throw new FileNotFoundException("Embedded logo resource not found: " + fileName);
 
-        using var stream = assembly.GetManifestResourceStream(resourceName)
-            ?? throw new FileNotFoundException("Could not open embedded logo: " + fileName);
-        using var source = Image.FromStream(stream);
-
-        double scale = Math.Min((double)boxWidth / source.Width, (double)boxHeight / source.Height);
-        int w = Math.Max(1, (int)Math.Round(source.Width * scale));
-        int h = Math.Max(1, (int)Math.Round(source.Height * scale));
-        var result = new Bitmap(boxWidth, boxHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(result))
+        if (resourceName != null)
         {
-            g.Clear(Color.White);
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-            g.DrawImage(source, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
+            using var stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream != null)
+            {
+                using var decoded = Image.FromStream(stream);
+                sourceImage = new Bitmap(decoded);
+            }
         }
-        return result;
+
+        if (sourceImage == null)
+        {
+            string externalPath = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
+            if (File.Exists(externalPath))
+            {
+                using var decoded = Image.FromFile(externalPath);
+                sourceImage = new Bitmap(decoded);
+            }
+        }
+
+        if (sourceImage == null)
+            throw new FileNotFoundException("Logo not found in EXE resources or Assets folder: " + fileName);
+
+        using (sourceImage)
+        {
+            double scale = Math.Min((double)boxWidth / sourceImage.Width, (double)boxHeight / sourceImage.Height);
+            int w = Math.Max(1, (int)Math.Round(sourceImage.Width * scale));
+            int h = Math.Max(1, (int)Math.Round(sourceImage.Height * scale));
+            var result = new Bitmap(boxWidth, boxHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(result))
+            {
+                g.Clear(Color.White);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.DrawImage(sourceImage, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
+            }
+            return result;
+        }
     }
 
     PictureBox AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
