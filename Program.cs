@@ -1447,8 +1447,8 @@ public class MainForm : Form
             if (measured.Height > bounds.Height && measured.Height > 0)
             {
                 float verticalScale = Math.Max(0.12f, bounds.Height / measured.Height);
-                g.TranslateTransform(0, bounds.Top);
-                g.ScaleTransform(1f, verticalScale);
+                g.TranslateTransform(0, bounds.Top, System.Drawing.Drawing2D.MatrixOrder.Append);
+                g.ScaleTransform(1f, verticalScale, System.Drawing.Drawing2D.MatrixOrder.Append);
                 var compressedBounds = new RectangleF(bounds.Left, 0, bounds.Width, bounds.Height / verticalScale);
                 g.DrawString(value ?? "", fitted!, brush, compressedBounds, fitFormat);
             }
