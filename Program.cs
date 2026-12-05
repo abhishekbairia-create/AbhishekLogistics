@@ -255,38 +255,59 @@ public class MainForm : Form
         page.Controls.Add(panel);
         panel.Controls.Add(new Label { Text = "New Courier Booking", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 15) });
 
-        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Amount Received (₹)", "Courier Company Cost (₹)" };
-        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "AmountReceived", "CourierCost" };
-        int startY = 62, colW = 410, gap = 24, rowH = 68;
-        for (int i = 0; i < names.Length; i++)
+        int colW = 410, gap = 24, leftX = 22, rightX = leftX + colW + gap;
+        void AddField(Control parent, string label, string key, int x, int y, int width, bool multiline = false, string[]? choices = null)
         {
-            int col = i % 2, row = i / 2;
-            int x = 22 + col * (colW + gap), y = startY + row * rowH;
-            panel.Controls.Add(new Label { Text = names[i], Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
+            parent.Controls.Add(new Label { Text = label, Location = new Point(x, y), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
             Control c;
-            if (keys[i] == "Company" || keys[i] == "Service")
+            if (choices != null)
             {
-                var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(x, y + 22), Width = colW - 10 };
-                cb.Items.AddRange(keys[i] == "Company" ? new object[] { "DTDC", "Delhivery", "Other" } : new object[] { "Surface", "Air", "Express", "Document", "Other" });
-                cb.SelectedIndex = 0; c = cb;
+                var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(x, y + 22), Width = width };
+                cb.Items.AddRange(choices.Cast<object>().ToArray()); cb.SelectedIndex = 0; c = cb;
             }
-            else if (keys[i] == "SenderAddress" || keys[i] == "ReceiverAddress")
-                c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10, Height = 40, Multiline = true, ScrollBars = ScrollBars.Vertical };
             else
-                c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10 };
-            panel.Controls.Add(c); inputs[keys[i]] = c;
+                c = new TextBox { Location = new Point(x, y + 22), Width = width, Height = multiline ? 42 : 25, Multiline = multiline, ScrollBars = multiline ? ScrollBars.Vertical : ScrollBars.None };
+            parent.Controls.Add(c); inputs[key] = c;
         }
-        int remarksY = startY + 8 * rowH;
-        panel.Controls.Add(new Label { Text = "Remarks", Location = new Point(22, remarksY), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
-        var remarksBox = new TextBox { Location = new Point(22, remarksY + 22), Width = colW * 2 + gap - 10, Height = 54, Multiline = true, ScrollBars = ScrollBars.Vertical };
+
+        // Booking details at the top
+        AddField(panel, "Bill No.", "BillNo", leftX, 62, colW - 10);
+        AddField(panel, "Date", "Date", rightX, 62, colW - 10);
+        AddField(panel, "Courier Company", "Company", leftX, 130, colW - 10, choices: new[] { "DTDC", "Delhivery", "Other" });
+        AddField(panel, "AWB / Tracking No.", "Awb", rightX, 130, colW - 10);
+
+        // Sender and Receiver details side-by-side in separate panels
+        int sectionY = 202;
+        var senderBox = new GroupBox { Text = "SENDER DETAILS / भेजने वाले की जानकारी", Location = new Point(leftX, sectionY), Size = new Size(colW, 235), ForeColor = Color.FromArgb(18,61,112), Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        var receiverBox = new GroupBox { Text = "RECEIVER DETAILS / पाने वाले की जानकारी", Location = new Point(rightX, sectionY), Size = new Size(colW, 235), ForeColor = Color.FromArgb(18,61,112), Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        AddField(senderBox, "Sender Name", "Sender", 14, 28, colW - 40);
+        AddField(senderBox, "Sender Mobile", "SenderMobile", 14, 88, colW - 40);
+        AddField(senderBox, "Sender Address", "SenderAddress", 14, 148, colW - 40, multiline: true);
+        AddField(receiverBox, "Receiver Name", "Receiver", 14, 28, colW - 40);
+        AddField(receiverBox, "Receiver Mobile", "ReceiverMobile", 14, 88, colW - 40);
+        AddField(receiverBox, "Receiver Address", "ReceiverAddress", 14, 148, colW - 40, multiline: true);
+        panel.Controls.Add(senderBox); panel.Controls.Add(receiverBox);
+
+        // Shipment and payment details
+        int detailsY = sectionY + 250;
+        AddField(panel, "Destination / City", "Destination", leftX, detailsY, colW - 10);
+        AddField(panel, "Weight (Kg)", "Weight", rightX, detailsY, colW - 10);
+        AddField(panel, "Service Type", "Service", leftX, detailsY + 68, colW - 10, choices: new[] { "Surface", "Air", "Express", "Document", "Other" });
+        AddField(panel, "Customer Amount (₹)", "Amount", rightX, detailsY + 68, colW - 10);
+        AddField(panel, "Amount Received (₹)", "AmountReceived", leftX, detailsY + 136, colW - 10);
+        AddField(panel, "Courier Company Cost (₹)", "CourierCost", rightX, detailsY + 136, colW - 10);
+
+        int remarksY = detailsY + 214;
+        panel.Controls.Add(new Label { Text = "Remarks", Location = new Point(leftX, remarksY), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
+        var remarksBox = new TextBox { Location = new Point(leftX, remarksY + 22), Width = colW * 2 + gap - 10, Height = 54, Multiline = true, ScrollBars = ScrollBars.Vertical };
         panel.Controls.Add(remarksBox); inputs["Remarks"] = remarksBox;
-        var buttons = new FlowLayoutPanel { Location = new Point(22, remarksY + 88), AutoSize = true, WrapContents = true };
+        var buttons = new FlowLayoutPanel { Location = new Point(leftX, remarksY + 88), AutoSize = true, WrapContents = true };
         var save = new Button { Text = "Save Booking", BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White, Width = 150, Height = 42 };
         save.Click += (_, _) => SaveBooking();
         var print = new Button { Text = "Print Bill", Width = 120, Height = 42 };
-        print.Click += (_, _) => { var b = ReadForm(); if (ValidateBooking(b)) PrintBooking(b); };
+        print.Click += (_, _) => { var booking = ReadForm(); if (ValidateBooking(booking)) PrintBooking(booking); };
         var savePdf = new Button { Text = "Save PDF", Width = 120, Height = 42 };
-        savePdf.Click += (_, _) => { var b = ReadForm(); if (ValidateBooking(b)) SaveBookingPdf(b); };
+        savePdf.Click += (_, _) => { var booking = ReadForm(); if (ValidateBooking(booking)) SaveBookingPdf(booking); };
         var clear = new Button { Text = "Clear Form", Width = 120, Height = 42 };
         clear.Click += (_, _) => ClearForm();
         var backup = new Button { Text = "Export Backup", Width = 130, Height = 42 };
