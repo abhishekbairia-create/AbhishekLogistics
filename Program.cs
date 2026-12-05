@@ -255,9 +255,9 @@ public class MainForm : Form
         page.Controls.Add(panel);
         panel.Controls.Add(new Label { Text = "New Courier Booking", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 15) });
 
-        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Amount Received (₹)", "Courier Company Cost (₹)", "Remarks" };
-        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "AmountReceived", "CourierCost", "Remarks" };
-        int startY = 62, colW = 470, gap = 28, rowH = 68;
+        string[] names = { "Bill No.", "Date", "Courier Company", "AWB / Tracking No.", "Sender Name", "Sender Mobile", "Sender Address", "Receiver Name", "Receiver Mobile", "Receiver Address", "Destination / City", "Weight (Kg)", "Service Type", "Customer Amount (₹)", "Amount Received (₹)", "Courier Company Cost (₹)" };
+        string[] keys = { "BillNo", "Date", "Company", "Awb", "Sender", "SenderMobile", "SenderAddress", "Receiver", "ReceiverMobile", "ReceiverAddress", "Destination", "Weight", "Service", "Amount", "AmountReceived", "CourierCost" };
+        int startY = 62, colW = 410, gap = 24, rowH = 68;
         for (int i = 0; i < names.Length; i++)
         {
             int col = i % 2, row = i / 2;
@@ -270,13 +270,17 @@ public class MainForm : Form
                 cb.Items.AddRange(keys[i] == "Company" ? new object[] { "DTDC", "Delhivery", "Other" } : new object[] { "Surface", "Air", "Express", "Document", "Other" });
                 cb.SelectedIndex = 0; c = cb;
             }
-            else if (keys[i] == "SenderAddress" || keys[i] == "ReceiverAddress" || keys[i] == "Remarks")
+            else if (keys[i] == "SenderAddress" || keys[i] == "ReceiverAddress")
                 c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10, Height = 40, Multiline = true, ScrollBars = ScrollBars.Vertical };
             else
                 c = new TextBox { Location = new Point(x, y + 22), Width = colW - 10 };
             panel.Controls.Add(c); inputs[keys[i]] = c;
         }
-        var buttons = new FlowLayoutPanel { Location = new Point(22, startY + 8 * rowH + 8), AutoSize = true, WrapContents = true };
+        int remarksY = startY + 8 * rowH;
+        panel.Controls.Add(new Label { Text = "Remarks", Location = new Point(22, remarksY), AutoSize = true, ForeColor = Color.FromArgb(55,70,88) });
+        var remarksBox = new TextBox { Location = new Point(22, remarksY + 22), Width = colW * 2 + gap - 10, Height = 54, Multiline = true, ScrollBars = ScrollBars.Vertical };
+        panel.Controls.Add(remarksBox); inputs["Remarks"] = remarksBox;
+        var buttons = new FlowLayoutPanel { Location = new Point(22, remarksY + 88), AutoSize = true, WrapContents = true };
         var save = new Button { Text = "Save Booking", BackColor = Color.FromArgb(18,61,112), ForeColor = Color.White, Width = 150, Height = 42 };
         save.Click += (_, _) => SaveBooking();
         var print = new Button { Text = "Print Bill", Width = 120, Height = 42 };
@@ -432,9 +436,37 @@ public class MainForm : Form
         if (!string.IsNullOrWhiteSpace(editingBillNo)) b.BillNo = editingBillNo;
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
-        bookings.Insert(0, b); SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
-        MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Aap ise Booking History se kabhi bhi print kar sakte hain.", "Saved");
+        bookings.Insert(0, b);
+        GenerateBarcodeImage(b);
+        SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
+        MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Barcode bhi generate ho gaya. Aap ise Booking History se print kar sakte hain.", "Saved");
         ClearForm();
+    }
+
+    void GenerateBarcodeImage(Booking b)
+    {
+        string barcodeValue = string.IsNullOrWhiteSpace(b.Awb) ? b.BillNo : b.Awb.Trim();
+        try
+        {
+            var writer = new BarcodeWriterPixelData
+            {
+                Format = BarcodeFormat.CODE_128,
+                Options = new EncodingOptions { Width = 640, Height = 160, Margin = 8, PureBarcode = true }
+            };
+            var pixels = writer.Write(barcodeValue);
+            using var bitmap = new Bitmap(pixels.Width, pixels.Height, PixelFormat.Format32bppRgb);
+            var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+            var data = bitmap.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+            try { Marshal.Copy(pixels.Pixels, 0, data.Scan0, pixels.Pixels.Length); }
+            finally { bitmap.UnlockBits(data); }
+            var barcodeDir = Path.Combine(dataDir, "Barcodes");
+            Directory.CreateDirectory(barcodeDir);
+            bitmap.Save(Path.Combine(barcodeDir, b.BillNo + ".png"), ImageFormat.Png);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Booking save ho gayi, lekin barcode image generate nahi hui: " + ex.Message, "Barcode Warning");
+        }
     }
 
     void ClearForm()
@@ -839,6 +871,10 @@ public class MainForm : Form
             DrawCellText(g,rows[r,3],normal,black,x+c1+c2+c3+5,y+4,w-c1-c2-c3-10,rh-8,wrap); y+=rh;
         }
         y+=20; DrawCellText(g,"Please keep this receipt for future reference. Tracking updates are subject to courier company systems.",small,black,x,y,w,28,wrap);
+        y+=35;
+        string barcodeValue = string.IsNullOrWhiteSpace(b.Awb) ? b.BillNo : b.Awb.Trim();
+        DrawCellText(g, "TRACKING BARCODE: " + barcodeValue, bold, black, x, y, w - 190, 18, wrap);
+        DrawBarcode(g, barcodeValue, x + w - 180, y - 4, 170, 42);
         y+=55; g.DrawString("Customer Signature",normal,black,x,y); g.DrawString("Authorized Signature",normal,black,x+w-145,y); g.DrawString("Abhishek Logistics",bold,black,x+w-145,y+18);
         e.HasMorePages=false;
     }
