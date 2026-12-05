@@ -174,6 +174,7 @@ public class MainForm : Form
     TabPage? bookingEntryPage;
     readonly PrintDocument printDoc = new();
     readonly PrintDocument labelPrintDoc = new();
+    readonly PrintDocument combinedPrintDoc = new();
     Booking? lastSavedBooking;
 
     public MainForm()
@@ -190,6 +191,7 @@ public class MainForm : Form
         LoadManualDues();
         printDoc.PrintPage += PrintDoc_PrintPage;
         labelPrintDoc.PrintPage += ShippingLabel_PrintPage;
+        combinedPrintDoc.PrintPage += CombinedSideBySide_PrintPage;
         FormClosing += (_, _) => AutomaticDriveBackup();
 
         var header = new Panel { Dock = DockStyle.Top, Height = 86, BackColor = Color.FromArgb(18, 61, 112) };
@@ -999,38 +1001,123 @@ public class MainForm : Form
             return;
         }
 
+        var choice = MessageBox.Show(
+            "YES = A4 Landscape par ek hi page mein Bill LEFT aur Shipping Label RIGHT side-by-side.\r\n\r\nNO = dono alag-alag 4x6 inch paper par.\r\n\r\nCANCEL = print band karein.",
+            "Print Both - Paper Size",
+            MessageBoxButtons.YesNoCancel,
+            MessageBoxIcon.Question);
+        if (choice == DialogResult.Cancel) return;
+
         try
         {
-            // Both customer bill and shipping label use 4 x 6 inch portrait paper.
             printBooking = b;
-            printDoc.DocumentName = "4x6 Customer Bill - " + b.BillNo;
-            printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
-            printDoc.DefaultPageSettings.Landscape = false;
-            printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-            using (var billDialog = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true })
+            if (choice == DialogResult.Yes)
             {
-                billDialog.Document = printDoc;
-                if (billDialog.ShowDialog(this) != DialogResult.OK) return;
-                printDoc.Print();
+                combinedPrintDoc.DocumentName = "A4 Side by Side Bill + Label - " + b.BillNo;
+                combinedPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 1169, 827);
+                combinedPrintDoc.DefaultPageSettings.Landscape = true;
+                combinedPrintDoc.DefaultPageSettings.Margins = new Margins(18, 18, 18, 18);
+                using var dialog = new PrintDialog { Document = combinedPrintDoc, UseEXDialog = true, AllowPrintToFile = true };
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    combinedPrintDoc.Print();
             }
-
-            // Then print the 4 x 6 inch portrait shipping label.
-            labelPrintDoc.DocumentName = "4x6 Shipping Label - " + b.Awb;
-            labelPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
-            labelPrintDoc.DefaultPageSettings.Landscape = false;
-            labelPrintDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-            using (var labelDialog = new PrintDialog { Document = labelPrintDoc, UseEXDialog = true, AllowPrintToFile = true })
+            else
             {
-                labelDialog.Document = labelPrintDoc;
+                printDoc.DocumentName = "4x6 Customer Bill - " + b.BillNo;
+                printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
+                printDoc.DefaultPageSettings.Landscape = false;
+                printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
+                using (var billDialog = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true })
+                {
+                    if (billDialog.ShowDialog(this) != DialogResult.OK) return;
+                    printDoc.Print();
+                }
+
+                labelPrintDoc.DocumentName = "4x6 Shipping Label - " + b.Awb;
+                labelPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
+                labelPrintDoc.DefaultPageSettings.Landscape = false;
+                labelPrintDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
+                using var labelDialog = new PrintDialog { Document = labelPrintDoc, UseEXDialog = true, AllowPrintToFile = true };
                 if (labelDialog.ShowDialog(this) != DialogResult.OK) return;
                 labelPrintDoc.Print();
             }
-            MessageBox.Show("Customer Bill aur 4x6 Shipping Label dono print ke liye bhej diye gaye hain.", "Print Both Complete");
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Dono print nahi ho paye. Printer aur paper size settings check karein.\\r\\n\\r\\n" + ex.Message, "Print Error");
+            MessageBox.Show("Print nahi ho paya. Printer aur paper size settings check karein.\r\n\r\n" + ex.Message, "Print Error");
         }
+    }
+
+    void CombinedSideBySide_PrintPage(object? sender, PrintPageEventArgs e)
+    {
+        var b = printBooking;
+        if (b == null) { e.HasMorePages = false; return; }
+        var g = e.Graphics!;
+        float x = e.MarginBounds.Left, y = e.MarginBounds.Top;
+        float totalW = e.MarginBounds.Width, h = e.MarginBounds.Height;
+        float gap = 14, panelW = (totalW - gap) / 2f;
+        float left = x, right = x + panelW + gap;
+        using var blue = new SolidBrush(Color.FromArgb(18, 61, 112));
+        using var black = new SolidBrush(Color.Black);
+        using var pen = new Pen(Color.Black, 1.1f);
+        using var heading = new Font("Arial", 13, FontStyle.Bold);
+        using var bold = new Font("Arial", 8.5f, FontStyle.Bold);
+        using var normal = new Font("Arial", 8);
+        using var small = new Font("Arial", 7);
+        using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
+
+        // LEFT PANEL: Customer Bill
+        g.DrawRectangle(pen, left, y, panelW, h);
+        DrawBookingLogos(g, b, left + 8, y + 8, 155, 42);
+        DrawCellText(g, "CUSTOMER BILL", heading, blue, left + 170, y + 8, panelW - 178, 22, wrap);
+        DrawCellText(g, "Bill No.: " + b.BillNo + "    Date: " + b.Date, normal, black, left + 170, y + 32, panelW - 178, 18, wrap);
+        g.DrawLine(pen, left + 8, y + 58, left + panelW - 8, y + 58);
+
+        float boxY = y + 68, boxGap = 8, boxW = (panelW - 24 - boxGap) / 2f;
+        DrawBox(g, left + 8, boxY, boxW, 160, "SENDER / FROM",
+            new[] { ("Name", b.Sender), ("Mobile", b.SenderMobile), ("Address", b.SenderAddress) }, bold, normal, pen, blue);
+        DrawBox(g, left + 16 + boxW, boxY, boxW, 160, "RECEIVER / TO",
+            new[] { ("Name", b.Receiver), ("Mobile", b.ReceiverMobile), ("Address", b.ReceiverAddress) }, bold, normal, pen, blue);
+
+        float ly = boxY + 172;
+        DrawCellText(g, "COURIER: " + b.Company + "    SERVICE: " + b.Service, bold, black, left + 8, ly, panelW - 16, 20, wrap);
+        DrawCellText(g, "DESTINATION: " + b.Destination + "    WEIGHT: " + b.Weight + " Kg", normal, black, left + 8, ly + 22, panelW - 16, 20, wrap);
+        DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, left + 8, ly + 48, panelW - 16, 18, wrap);
+        DrawCellText(g, b.Awb, heading, black, left + 8, ly + 68, panelW - 16, 25, wrap);
+        DrawBarcode(g, b.Awb, left + 8, ly + 97, panelW - 16, 48);
+        DrawCellText(g, "TOTAL: ₹" + b.Amount.ToString("0.00") + "    RECEIVED: ₹" +
+            (b.AmountReceived ?? b.Amount).ToString("0.00") + "    DUE: ₹" + b.DueAmount.ToString("0.00"),
+            bold, black, left + 8, ly + 153, panelW - 16, 34, wrap);
+        DrawCellText(g, "Customer copy - Thank you. Keep this receipt for reference.",
+            small, black, left + 8, y + h - 28, panelW - 16, 18, wrap);
+
+        // RIGHT PANEL: Shipping Label
+        g.DrawRectangle(pen, right, y, panelW, h);
+        DrawBookingLogos(g, b, right + 8, y + 8, 155, 42);
+        DrawCellText(g, b.Company.ToUpperInvariant() + " SHIPPING LABEL", heading, blue,
+            right + 170, y + 10, panelW - 178, 32, wrap);
+        g.DrawLine(pen, right + 8, y + 58, right + panelW - 8, y + 58);
+        DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, right + 10, y + 68, panelW - 20, 18, wrap);
+        DrawCellText(g, b.Awb, heading, black, right + 10, y + 89, panelW - 20, 26, wrap);
+        DrawBarcode(g, b.Awb, right + 10, y + 119, panelW - 20, 58);
+        DrawCellText(g, b.Awb, bold, black, right + 10, y + 180, panelW - 20, 18, wrap);
+        g.DrawLine(pen, right + 8, y + 205, right + panelW - 8, y + 205);
+        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, right + 10, y + 214, panelW - 20, 18, wrap);
+        DrawCellText(g, b.Receiver, heading, black, right + 10, y + 235, panelW - 20, 28, wrap);
+        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, right + 10, y + 266, panelW - 20, 19, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, right + 10, y + 288, panelW - 20, 90, wrap);
+        g.DrawLine(pen, right + 8, y + 386, right + panelW - 8, y + 386);
+        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, right + 10, y + 395, panelW - 20, 18, wrap);
+        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, right + 10, y + 416, panelW - 20, 32, wrap);
+        DrawCellText(g, b.SenderAddress, normal, black, right + 10, y + 452, panelW - 20, 78, wrap);
+        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, right + 10, y + 536, panelW - 20, 20, wrap);
+        DrawCellText(g, "WEIGHT: " + b.Weight + " Kg    SERVICE: " + b.Service, bold, black, right + 10, y + 559, panelW - 20, 20, wrap);
+        DrawCellText(g, "BOOKING DATE: " + b.Date + "    REF: " + b.BillNo, small, black, right + 10, y + 582, panelW - 20, 18, wrap);
+        if (!string.IsNullOrWhiteSpace(b.Remarks))
+            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, right + 10, y + 604, panelW - 20, 45, wrap);
+        DrawCellText(g, "HANDLE WITH CARE  |  ABHISHEK LOGISTICS", bold, blue,
+            right + 10, y + h - 28, panelW - 20, 18, wrap);
+        e.HasMorePages = false;
     }
 
     void ShippingLabel_PrintPage(object? sender, PrintPageEventArgs e)
