@@ -367,12 +367,22 @@ public class MainForm : Form
         }
     }
 
+    string GetCourierLogoFileName(string? company)
+    {
+        // Match the selected booking company, not a fixed/default courier logo.
+        var selected = (company ?? "").Trim();
+        if (selected.Equals("DTDC", StringComparison.OrdinalIgnoreCase)) return "dtdc.jpg";
+        if (selected.Equals("Delhivery", StringComparison.OrdinalIgnoreCase)) return "delhivery.jpg";
+        return "";
+    }
+
     void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
     {
+        // Every bill and shipping label always carries Abhishek Logistics plus
+        // only the courier logo selected in that booking (DTDC or Delhivery).
         using var own = LoadCourierLogo("abhishek-logistics.jpg");
-        using var courier = LoadCourierLogo(
-            b.Company.Equals("DTDC", StringComparison.OrdinalIgnoreCase) ? "dtdc.jpg" :
-            b.Company.Equals("Delhivery", StringComparison.OrdinalIgnoreCase) ? "delhivery.jpg" : "");
+        var courierFile = GetCourierLogoFileName(b.Company);
+        using var courier = string.IsNullOrEmpty(courierFile) ? null : LoadCourierLogo(courierFile);
         float gap = 10;
         float ownW = Math.Min(92, maxWidth * 0.38f);
         float courierW = maxWidth - ownW - gap;
