@@ -1191,21 +1191,24 @@ public class MainForm : Form
         DrawBox(g,x+boxW+14,y,boxW,142,"RECEIVER / TO",new[]{("Name",b.Receiver),("Mobile",b.ReceiverMobile),("Address",b.ReceiverAddress)},bold,normal,border,blue);
         y+=154;
         string[,] rows={{"Courier Company",b.Company,"Service",b.Service},{"AWB / Tracking No.",b.Awb,"Destination",b.Destination},{"Weight",b.Weight+" Kg","Total Amount","₹ "+b.Amount.ToString("0.00")},{"Amount Received","₹ "+(b.AmountReceived ?? b.Amount).ToString("0.00"),"Balance Due","₹ "+b.DueAmount.ToString("0.00")}};
-        float[] heights={38,42,38,58}; float[] widths={.22f,.28f,.22f,.28f};
+        float[] heights={38,66,38,58}; float[] widths={.22f,.28f,.22f,.28f};
+        string barcodeValue = string.IsNullOrWhiteSpace(b.Awb) ? b.BillNo : b.Awb.Trim();
         for(int r=0;r<4;r++){
             float rh=heights[r],c1=w*widths[0],c2=w*widths[1],c3=w*widths[2];
             g.DrawRectangle(border,x,y,w,rh); g.DrawLine(border,x+c1,y,x+c1,y+rh); g.DrawLine(border,x+c1+c2,y,x+c1+c2,y+rh); g.DrawLine(border,x+c1+c2+c3,y,x+c1+c2+c3,y+rh);
             DrawCellText(g,rows[r,0],bold,black,x+5,y+4,c1-10,rh-8,wrap);
-            DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+4,c2-10,rh-8,wrap);
+            if(r==1){
+                DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+3,c2-10,20,wrap);
+                DrawBarcode(g,barcodeValue,x+c1+5,y+25,c2-10,35);
+            } else {
+                DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+4,c2-10,rh-8,wrap);
+            }
             DrawCellText(g,rows[r,2],bold,black,x+c1+c2+5,y+4,c3-10,rh-8,wrap);
             DrawCellText(g,rows[r,3],normal,black,x+c1+c2+c3+5,y+4,w-c1-c2-c3-10,rh-8,wrap); y+=rh;
         }
-        y+=20; DrawCellText(g,"Please keep this receipt for future reference. Tracking updates are subject to courier company systems.",small,black,x,y,w,28,wrap);
+        y+=20; DrawCellText(g,"Please keep this receipt for future reference. Tracking barcode is printed below the AWB number.",small,black,x,y,w,28,wrap);
         y+=35;
-        string barcodeValue = string.IsNullOrWhiteSpace(b.Awb) ? b.BillNo : b.Awb.Trim();
-        DrawCellText(g, "TRACKING BARCODE: " + barcodeValue, bold, black, x, y, w - 190, 18, wrap);
-        DrawBarcode(g, barcodeValue, x + w - 180, y - 4, 170, 42);
-        y+=55; g.DrawString("Customer Signature",normal,black,x,y); g.DrawString("Authorized Signature",normal,black,x+w-145,y); g.DrawString("Abhishek Logistics",bold,black,x+w-145,y+18);
+        y+=0; g.DrawString("Customer Signature",normal,black,x,y); g.DrawString("Authorized Signature",normal,black,x+w-145,y); g.DrawString("Abhishek Logistics",bold,black,x+w-145,y+18);
         e.HasMorePages=false;
     }
 
