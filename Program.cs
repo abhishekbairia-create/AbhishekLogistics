@@ -396,17 +396,17 @@ public class MainForm : Form
 
     void BuildExpenses(TabPage page)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(18) }; page.Controls.Add(p);
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(18), AutoScroll = true }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Shop Expenses / दुकान के खर्च", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(18, 15) });
         p.Controls.Add(new Label { Text = "Date", Location = new Point(20, 90), AutoSize = true });
-        var date = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd", Location = new Point(20, 113), Width = 150, Name = "expenseDate" }; p.Controls.Add(date);
-        p.Controls.Add(new Label { Text = "Category", Location = new Point(190, 90), AutoSize = true });
-        expenseCategory.SetBounds(190, 113, 190, 25); p.Controls.Add(expenseCategory);
-        p.Controls.Add(new Label { Text = "Details", Location = new Point(400, 90), AutoSize = true });
-        expenseDetails.SetBounds(400, 113, 300, 25); p.Controls.Add(expenseDetails);
-        p.Controls.Add(new Label { Text = "Amount (₹)", Location = new Point(720, 90), AutoSize = true });
-        expenseAmount.SetBounds(720, 113, 140, 25); p.Controls.Add(expenseAmount);
-        var add = new Button { Text = "Add Expense", Location = new Point(880, 110), Width = 130, Height = 32 };
+        var date = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd", Location = new Point(20, 113), Width = 145, Name = "expenseDate" }; p.Controls.Add(date);
+        p.Controls.Add(new Label { Text = "Category", Location = new Point(180, 90), AutoSize = true });
+        expenseCategory.SetBounds(180, 113, 155, 25); p.Controls.Add(expenseCategory);
+        p.Controls.Add(new Label { Text = "Details", Location = new Point(350, 90), AutoSize = true });
+        expenseDetails.SetBounds(350, 113, 220, 25); p.Controls.Add(expenseDetails);
+        p.Controls.Add(new Label { Text = "Amount (₹)", Location = new Point(585, 90), AutoSize = true });
+        expenseAmount.SetBounds(585, 113, 120, 25); p.Controls.Add(expenseAmount);
+        var add = new Button { Text = "Add Expense", Location = new Point(720, 110), Width = 130, Height = 32 };
         add.Click += (_, _) =>
         {
             if (!decimal.TryParse(expenseAmount.Text.Trim(), out var amount) || amount <= 0 || string.IsNullOrWhiteSpace(expenseCategory.Text))
@@ -416,11 +416,11 @@ public class MainForm : Form
             expenseCategory.Clear(); expenseDetails.Clear(); expenseAmount.Clear();
         };
         p.Controls.Add(add);
-        expenseGrid.SetBounds(20, 170, 1080, 495); expenseGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        expenseGrid.SetBounds(20, 170, 850, 495); expenseGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         expenseGrid.ReadOnly = true; expenseGrid.AllowUserToAddRows = false; expenseGrid.AutoGenerateColumns = false;
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 140 });
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Category", DataPropertyName = "Category", Width = 180 });
-        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", DataPropertyName = "Details", Width = 500 });
+        expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", DataPropertyName = "Details", Width = 350 });
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Amount ₹", DataPropertyName = "Amount", Width = 140 });
         p.Controls.Add(expenseGrid);
         var delete = new Button { Text = "Delete Selected Expense", Location = new Point(20, 705), Width = 190, Height = 36, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
