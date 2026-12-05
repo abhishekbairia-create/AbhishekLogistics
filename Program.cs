@@ -301,8 +301,22 @@ public class MainForm : Form
         };
         if (File.Exists(path))
         {
-            using var source = Image.FromFile(path);
-            picture.Image = new Bitmap(source);
+            try
+            {
+                using var source = Image.FromFile(path);
+                picture.Image = new Bitmap(source);
+            }
+            catch (Exception ex)
+            {
+                // A damaged or unsupported logo must never prevent the whole app from starting.
+                try
+                {
+                    File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Logo skipped: {path}{Environment.NewLine}{ex}{Environment.NewLine}");
+                }
+                catch { }
+                picture.Image = null;
+            }
         }
         parent.Controls.Add(picture);
     }
@@ -311,8 +325,22 @@ public class MainForm : Form
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
         if (!File.Exists(path)) return null;
-        using var source = Image.FromFile(path);
-        return new Bitmap(source);
+        try
+        {
+            using var source = Image.FromFile(path);
+            return new Bitmap(source);
+        }
+        catch (Exception ex)
+        {
+            // Printing should continue even if an optional courier logo is damaged.
+            try
+            {
+                File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Print logo skipped: {path}{Environment.NewLine}{ex}{Environment.NewLine}");
+            }
+            catch { }
+            return null;
+        }
     }
 
     void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
