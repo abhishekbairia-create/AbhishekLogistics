@@ -202,6 +202,12 @@ public class MainForm : Form
         page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
+
+        // Three courier/business wordmarks aligned together at the top-right of the dashboard.
+        AddDashboardBrandLogo(p, "ABHISHEK", "LOGISTICS", Color.FromArgb(18, 39, 78), Color.FromArgb(242, 111, 33), 545, 14, 112);
+        AddDashboardBrandLogo(p, "DTDC", "COURIER", Color.FromArgb(18, 61, 112), Color.FromArgb(220, 35, 45), 665, 14, 92);
+        AddDashboardBrandLogo(p, "DELHIVERY", "COURIER", Color.FromArgb(20, 20, 20), Color.FromArgb(226, 25, 45), 765, 14, 118);
+
         AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
         AddDashboardCard(p, "आज की बिक्री", dashSales, 300, 100);
         AddDashboardCard(p, "आज का Gross Profit", dashGross, 578, 100);
@@ -219,6 +225,37 @@ public class MainForm : Form
         var refresh = new Button { Text = "Refresh Dashboard", Location = new Point(578, 555), Width = 190, Height = 38 };
         refresh.Click += (_, _) => RefreshDashboard();
         p.Controls.Add(refresh);
+    }
+
+    void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
+    {
+        var logo = new Panel
+        {
+            Location = new Point(x, y),
+            Size = new Size(width, 62),
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        logo.Controls.Add(new Label
+        {
+            Text = mainText,
+            Location = new Point(4, 9),
+            Size = new Size(width - 8, 27),
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = mainColor,
+            Font = new Font("Segoe UI", mainText == "DELHIVERY" ? 10.5f : 15f, FontStyle.Bold),
+            AutoEllipsis = true
+        });
+        logo.Controls.Add(new Label
+        {
+            Text = subText,
+            Location = new Point(4, 35),
+            Size = new Size(width - 8, 16),
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = accentColor,
+            Font = new Font("Segoe UI", 7.5f, FontStyle.Bold)
+        });
+        parent.Controls.Add(logo);
     }
 
     void AddDashboardCard(Control parent, string heading, Label value, int x, int y)
