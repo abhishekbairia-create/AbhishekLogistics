@@ -637,23 +637,23 @@ public class MainForm : Form
         // and calendar button never collide with the border.
         var filterPanel = new Panel
         {
-            Location = new Point(20, 72), Size = new Size(590, 126),
+            Location = new Point(20, 72), Size = new Size(590, 138),
             BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White,
             Padding = new Padding(12)
         };
         // Keep the captions comfortably below the panel's top border.
-        var fromLabel = new Label { Text = "From Date", Location = new Point(16, 16), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-        reportFrom.SetBounds(16, 43, 175, 34);
+        var fromLabel = new Label { Text = "From Date", Location = new Point(16, 25), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        reportFrom.SetBounds(16, 52, 175, 34);
         reportFrom.Font = new Font("Segoe UI", 10);
         reportFrom.Format = DateTimePickerFormat.Custom;
         reportFrom.CustomFormat = "dd-MMM-yyyy";
         reportFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        var toLabel = new Label { Text = "To Date", Location = new Point(218, 16), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-        reportTo.SetBounds(218, 43, 175, 34);
+        var toLabel = new Label { Text = "To Date", Location = new Point(218, 25), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        reportTo.SetBounds(218, 52, 175, 34);
         reportTo.Font = new Font("Segoe UI", 10);
         reportTo.Format = DateTimePickerFormat.Custom;
         reportTo.CustomFormat = "dd-MMM-yyyy";
-        var show = new Button { Text = "Show Report", Location = new Point(420, 41), Width = 130, Height = 36 };
+        var show = new Button { Text = "Show Report", Location = new Point(420, 50), Width = 130, Height = 36 };
         show.Click += (_, _) => RefreshProfitReport();
         filterPanel.Controls.Add(fromLabel);
         filterPanel.Controls.Add(reportFrom);
@@ -661,7 +661,7 @@ public class MainForm : Form
         filterPanel.Controls.Add(reportTo);
         filterPanel.Controls.Add(show);
         p.Controls.Add(filterPanel);
-        profitSummary.SetBounds(22, 214, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
+        profitSummary.SetBounds(22, 226, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
         RefreshProfitReport();
     }
 
