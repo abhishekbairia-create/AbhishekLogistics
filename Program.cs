@@ -3,6 +3,7 @@ using System.Drawing.Printing;
 using System.Text.Json;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Reflection;
 using ZXing;
 using ZXing.Common;
 
@@ -288,10 +289,19 @@ public class MainForm : Form
         p.Controls.Add(refresh);
     }
 
-    Image LoadResizedLogo(string path, int boxWidth, int boxHeight)
+    Image LoadResizedLogo(string fileName, int boxWidth, int boxHeight)
     {
-        // Decode once, then store only a small, display-sized bitmap in memory.
-        using var source = Image.FromFile(path);
+        // Load logos embedded inside the EXE so the installer cannot omit the Assets folder.
+        var assembly = Assembly.GetExecutingAssembly();
+        string? resourceName = assembly.GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase));
+        if (resourceName == null)
+            throw new FileNotFoundException("Embedded logo resource not found: " + fileName);
+
+        using var stream = assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Could not open embedded logo: " + fileName);
+        using var source = Image.FromStream(stream);
+
         double scale = Math.Min((double)boxWidth / source.Width, (double)boxHeight / source.Height);
         int w = Math.Max(1, (int)Math.Round(source.Width * scale));
         int h = Math.Max(1, (int)Math.Round(source.Height * scale));
@@ -309,7 +319,6 @@ public class MainForm : Form
 
     void AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
         var picture = new PictureBox
         {
             Location = new Point(x, y),
@@ -319,34 +328,29 @@ public class MainForm : Form
             BorderStyle = BorderStyle.FixedSingle,
             Anchor = AnchorStyles.Top | AnchorStyles.Right
         };
-        if (File.Exists(path))
+        try
         {
+            picture.Image = LoadResizedLogo(fileName, width, height);
+        }
+        catch (Exception ex)
+        {
+            // A missing or damaged embedded logo must never prevent the whole app from starting.
             try
             {
-                picture.Image = LoadResizedLogo(path, width, height);
+                File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Logo skipped: {fileName}{Environment.NewLine}{ex}{Environment.NewLine}");
             }
-            catch (Exception ex)
-            {
-                // A damaged or unsupported logo must never prevent the whole app from starting.
-                try
-                {
-                    File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
-                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Logo skipped: {path}{Environment.NewLine}{ex}{Environment.NewLine}");
-                }
-                catch { }
-                picture.Image = null;
-            }
+            catch { }
+            picture.Image = null;
         }
         parent.Controls.Add(picture);
     }
 
     Image? LoadCourierLogo(string fileName)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
-        if (!File.Exists(path)) return null;
         try
         {
-            return LoadResizedLogo(path, 600, 600);
+            return LoadResizedLogo(fileName, 600, 600);
         }
         catch (Exception ex)
         {
@@ -354,7 +358,7 @@ public class MainForm : Form
             try
             {
                 File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
-                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Print logo skipped: {path}{Environment.NewLine}{ex}{Environment.NewLine}");
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Print logo skipped: {fileName}{Environment.NewLine}{ex}{Environment.NewLine}");
             }
             catch { }
             return null;
@@ -651,8 +655,10 @@ public class MainForm : Form
         lastSavedBooking = b;
         GenerateBarcodeImage(b);
         SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
-        MessageBox.Show($"Bill {b.BillNo} save ho gaya. Ab 'Print Both (Bill + Label)' par click karke Customer Bill aur 4x6 Shipping Label print karein.", "Booking Saved");
+        MessageBox.Show($"Bill {b.BillNo} save ho gaya. Ab Customer Bill aur 4x6 Shipping Label ke print dialogs khulenge.", "Booking Saved");
         ClearForm();
+        // Start the requested bill + label print flow immediately after a successful save.
+        PrintBothBookingAndLabel();
     }
 
     void GenerateBarcodeImage(Booking b)
