@@ -602,13 +602,34 @@ public class MainForm : Form
     {
         var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Profit & Loss Report / मुनाफा रिपोर्ट", Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 18) });
-        p.Controls.Add(new Label { Text = "From", Location = new Point(22, 75), AutoSize = true });
-        reportFrom.SetBounds(22, 98, 160, 28); reportFrom.Format = DateTimePickerFormat.Custom; reportFrom.CustomFormat = "yyyy-MM-dd"; reportFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); p.Controls.Add(reportFrom);
-        p.Controls.Add(new Label { Text = "To", Location = new Point(205, 75), AutoSize = true });
-        reportTo.SetBounds(205, 98, 160, 28); reportTo.Format = DateTimePickerFormat.Custom; reportTo.CustomFormat = "yyyy-MM-dd"; p.Controls.Add(reportTo);
-        var show = new Button { Text = "Show Report", Location = new Point(390, 96), Width = 130, Height = 32 };
-        show.Click += (_, _) => RefreshProfitReport(); p.Controls.Add(show);
-        profitSummary.SetBounds(22, 155, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
+        // Date filters sit inside a dedicated padded panel so the picker text
+        // and calendar button never collide with the border.
+        var filterPanel = new Panel
+        {
+            Location = new Point(20, 66), Size = new Size(560, 88),
+            BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White,
+            Padding = new Padding(12)
+        };
+        var fromLabel = new Label { Text = "From Date", Location = new Point(14, 8), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        reportFrom.SetBounds(14, 34, 175, 32);
+        reportFrom.Font = new Font("Segoe UI", 10);
+        reportFrom.Format = DateTimePickerFormat.Custom;
+        reportFrom.CustomFormat = "dd-MMM-yyyy";
+        reportFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var toLabel = new Label { Text = "To Date", Location = new Point(210, 8), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+        reportTo.SetBounds(210, 34, 175, 32);
+        reportTo.Font = new Font("Segoe UI", 10);
+        reportTo.Format = DateTimePickerFormat.Custom;
+        reportTo.CustomFormat = "dd-MMM-yyyy";
+        var show = new Button { Text = "Show Report", Location = new Point(405, 32), Width = 125, Height = 34 };
+        show.Click += (_, _) => RefreshProfitReport();
+        filterPanel.Controls.Add(fromLabel);
+        filterPanel.Controls.Add(reportFrom);
+        filterPanel.Controls.Add(toLabel);
+        filterPanel.Controls.Add(reportTo);
+        filterPanel.Controls.Add(show);
+        p.Controls.Add(filterPanel);
+        profitSummary.SetBounds(22, 170, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
         RefreshProfitReport();
     }
 
