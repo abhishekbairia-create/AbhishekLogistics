@@ -111,6 +111,8 @@ public class MainForm : Form
     TabControl? appTabs;
     TabPage? bookingEntryPage;
     readonly PrintDocument printDoc = new();
+    readonly PrintDocument labelPrintDoc = new();
+    Booking? lastSavedBooking;
 
     public MainForm()
     {
@@ -125,6 +127,7 @@ public class MainForm : Form
         LoadExpenses();
         LoadManualDues();
         printDoc.PrintPage += PrintDoc_PrintPage;
+        labelPrintDoc.PrintPage += ShippingLabel_PrintPage;
         FormClosing += (_, _) => AutomaticDriveBackup();
 
         var header = new Panel { Dock = DockStyle.Top, Height = 86, BackColor = Color.FromArgb(18, 61, 112) };
@@ -306,13 +309,15 @@ public class MainForm : Form
         save.Click += (_, _) => SaveBooking();
         var print = new Button { Text = "Print Bill", Width = 120, Height = 42 };
         print.Click += (_, _) => { var booking = ReadForm(); if (ValidateBooking(booking)) PrintBooking(booking); };
+        var printBoth = new Button { Text = "Print Both (Bill + Label)", Width = 190, Height = 42, BackColor = Color.FromArgb(30,125,75), ForeColor = Color.White };
+        printBoth.Click += (_, _) => PrintBothBookingAndLabel();
         var savePdf = new Button { Text = "Save PDF", Width = 120, Height = 42 };
         savePdf.Click += (_, _) => { var booking = ReadForm(); if (ValidateBooking(booking)) SaveBookingPdf(booking); };
         var clear = new Button { Text = "Clear Form", Width = 120, Height = 42 };
         clear.Click += (_, _) => ClearForm();
         var backup = new Button { Text = "Export Backup", Width = 130, Height = 42 };
         backup.Click += (_, _) => ExportBackup();
-        buttons.Controls.AddRange(new Control[] { save, print, savePdf, clear, backup });
+        buttons.Controls.AddRange(new Control[] { save, printBoth, print, savePdf, clear, backup });
         panel.Controls.Add(buttons);
         SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd"));
         SetInput("BillNo", NextBillNo());
@@ -458,9 +463,10 @@ public class MainForm : Form
         var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
         if (existing != null) bookings.Remove(existing);
         bookings.Insert(0, b);
+        lastSavedBooking = b;
         GenerateBarcodeImage(b);
         SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
-        MessageBox.Show($"Bill {b.BillNo} successfully save ho gaya. Barcode bhi generate ho gaya. Aap ise Booking History se print kar sakte hain.", "Saved");
+        MessageBox.Show($"Bill {b.BillNo} save ho gaya. Ab 'Print Both (Bill + Label)' par click karke Customer Bill aur 4x6 Shipping Label print karein.", "Booking Saved");
         ClearForm();
     }
 
@@ -765,6 +771,99 @@ public class MainForm : Form
             preview.ShowDialog(this);
         }
         catch (Exception ex) { MessageBox.Show("Bill preview nahi khul paya. " + ex.Message, "Preview Error"); }
+    }
+
+    void PrintBothBookingAndLabel()
+    {
+        var b = lastSavedBooking;
+        if (b == null)
+        {
+            MessageBox.Show("Pehle New Booking bhar kar Save Booking karein. Uske baad dono print honge.", "Booking Not Saved");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(b.Awb))
+        {
+            MessageBox.Show("Shipping Label ke liye AWB / Tracking Number zaroori hai. Booking edit karke AWB bharein.", "AWB Required");
+            return;
+        }
+
+        try
+        {
+            // First print the customer bill on A4 portrait.
+            printBooking = b;
+            printDoc.DocumentName = "Customer Bill - " + b.BillNo;
+            printDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
+            printDoc.DefaultPageSettings.Landscape = false;
+            using (var billDialog = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true })
+            {
+                billDialog.Document = printDoc;
+                if (billDialog.ShowDialog(this) != DialogResult.OK) return;
+                printDoc.Print();
+            }
+
+            // Then print the 4 x 6 inch portrait shipping label.
+            labelPrintDoc.DocumentName = "4x6 Shipping Label - " + b.Awb;
+            labelPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
+            labelPrintDoc.DefaultPageSettings.Landscape = false;
+            labelPrintDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
+            using (var labelDialog = new PrintDialog { Document = labelPrintDoc, UseEXDialog = true, AllowPrintToFile = true })
+            {
+                labelDialog.Document = labelPrintDoc;
+                if (labelDialog.ShowDialog(this) != DialogResult.OK) return;
+                labelPrintDoc.Print();
+            }
+            MessageBox.Show("Customer Bill aur 4x6 Shipping Label dono print ke liye bhej diye gaye hain.", "Print Both Complete");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Dono print nahi ho paye. Printer aur paper size settings check karein.\\r\\n\\r\\n" + ex.Message, "Print Error");
+        }
+    }
+
+    void ShippingLabel_PrintPage(object? sender, PrintPageEventArgs e)
+    {
+        var b = lastSavedBooking;
+        if (b == null) { e.HasMorePages = false; return; }
+        var g = e.Graphics!;
+        float x = e.MarginBounds.Left, y = e.MarginBounds.Top, w = e.MarginBounds.Width;
+        using var blue = new SolidBrush(Color.FromArgb(18, 61, 112));
+        using var black = new SolidBrush(Color.Black);
+        using var pen = new Pen(Color.Black, 1.2f);
+        using var heading = new Font("Arial", 15, FontStyle.Bold);
+        using var bold = new Font("Arial", 9, FontStyle.Bold);
+        using var normal = new Font("Arial", 8.5f);
+        using var small = new Font("Arial", 7);
+        using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
+
+        g.DrawRectangle(pen, x, y, w, e.MarginBounds.Height);
+        DrawCellText(g, "ABHISHEK LOGISTICS", heading, blue, x + 7, y + 7, w - 14, 25, wrap);
+        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  COURIER SHIPPING LABEL", bold, black, x + 7, y + 35, w - 14, 18, wrap);
+        g.DrawLine(pen, x + 7, y + 58, x + w - 7, y + 58);
+
+        DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, x + 8, y + 65, w - 16, 17, wrap);
+        DrawCellText(g, b.Awb, heading, black, x + 8, y + 84, w - 16, 27, wrap);
+        DrawBarcode(g, b.Awb, x + 8, y + 115, w - 16, 54);
+        DrawCellText(g, b.Awb, bold, black, x + 8, y + 171, w - 16, 17, wrap);
+        g.DrawLine(pen, x + 7, y + 194, x + w - 7, y + 194);
+
+        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, x + 8, y + 201, w - 16, 18, wrap);
+        DrawCellText(g, b.Receiver, heading, black, x + 8, y + 222, w - 16, 28, wrap);
+        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, x + 8, y + 252, w - 16, 18, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, x + 8, y + 272, w - 16, 65, wrap);
+        g.DrawLine(pen, x + 7, y + 341, x + w - 7, y + 341);
+
+        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, x + 8, y + 348, w - 16, 18, wrap);
+        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, x + 8, y + 368, w - 16, 30, wrap);
+        DrawCellText(g, b.SenderAddress, small, black, x + 8, y + 400, w - 16, 35, wrap);
+        g.DrawLine(pen, x + 7, y + 440, x + w - 7, y + 440);
+
+        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, x + 8, y + 447, w - 16, 20, wrap);
+        DrawCellText(g, "WEIGHT: " + b.Weight + " KG     SERVICE: " + b.Service, bold, black, x + 8, y + 469, w - 16, 20, wrap);
+        DrawCellText(g, "BOOKING DATE: " + b.Date + "     REF: " + b.BillNo, small, black, x + 8, y + 492, w - 16, 18, wrap);
+        if (!string.IsNullOrWhiteSpace(b.Remarks))
+            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, x + 8, y + 512, w - 16, 25, wrap);
+        DrawCellText(g, "HANDLE WITH CARE  |  ABHISHEK LOGISTICS", bold, blue, x + 8, y + e.MarginBounds.Height - 28, w - 16, 18, wrap);
+        e.HasMorePages = false;
     }
 
     void PrintBooking(Booking b)
