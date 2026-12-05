@@ -288,6 +288,25 @@ public class MainForm : Form
         p.Controls.Add(refresh);
     }
 
+    Image LoadResizedLogo(string path, int boxWidth, int boxHeight)
+    {
+        // Decode once, then store only a small, display-sized bitmap in memory.
+        using var source = Image.FromFile(path);
+        double scale = Math.Min((double)boxWidth / source.Width, (double)boxHeight / source.Height);
+        int w = Math.Max(1, (int)Math.Round(source.Width * scale));
+        int h = Math.Max(1, (int)Math.Round(source.Height * scale));
+        var result = new Bitmap(boxWidth, boxHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(result))
+        {
+            g.Clear(Color.White);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(source, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
+        }
+        return result;
+    }
+
     void AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
@@ -303,8 +322,7 @@ public class MainForm : Form
         {
             try
             {
-                using var source = Image.FromFile(path);
-                picture.Image = new Bitmap(source);
+                picture.Image = LoadResizedLogo(path, width, height);
             }
             catch (Exception ex)
             {
@@ -327,8 +345,7 @@ public class MainForm : Form
         if (!File.Exists(path)) return null;
         try
         {
-            using var source = Image.FromFile(path);
-            return new Bitmap(source);
+            return LoadResizedLogo(path, 600, 600);
         }
         catch (Exception ex)
         {
