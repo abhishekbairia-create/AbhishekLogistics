@@ -976,6 +976,9 @@ public class MainForm : Form
         {
             printBooking = b;
             printDoc.DocumentName = "Abhishek Logistics - " + b.BillNo;
+            printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
+            printDoc.DefaultPageSettings.Landscape = false;
+            printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
             using var preview = new PrintPreviewDialog { Document = printDoc, Width = 1000, Height = 750, StartPosition = FormStartPosition.CenterParent };
             preview.ShowDialog(this);
         }
@@ -998,11 +1001,12 @@ public class MainForm : Form
 
         try
         {
-            // First print the customer bill on A4 portrait.
+            // Both customer bill and shipping label use 4 x 6 inch portrait paper.
             printBooking = b;
-            printDoc.DocumentName = "Customer Bill - " + b.BillNo;
-            printDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
+            printDoc.DocumentName = "4x6 Customer Bill - " + b.BillNo;
+            printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
             printDoc.DefaultPageSettings.Landscape = false;
+            printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
             using (var billDialog = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true })
             {
                 billDialog.Document = printDoc;
@@ -1082,7 +1086,10 @@ public class MainForm : Form
         try
         {
             printBooking = b;
-            printDoc.DocumentName = "Abhishek Logistics - " + b.BillNo;
+            printDoc.DocumentName = "4x6 Customer Bill - " + b.BillNo;
+            printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
+            printDoc.DefaultPageSettings.Landscape = false;
+            printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
             using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true };
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
