@@ -922,6 +922,9 @@ public class MainForm : Form
     {
         using var o = new OpenFileDialog { Filter = "JSON Backup|*.json" };
         if (o.ShowDialog() != DialogResult.OK) return;
+        if (MessageBox.Show(
+            "Import karne par current booking, expense aur manual due data replace ho sakta hai.\r\n\r\nPehle Export Backup lein. Kya aapne backup le liya hai aur phir bhi continue karna chahte hain?",
+            "Confirm Backup Restore", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(o.FileName));
@@ -1032,20 +1035,22 @@ public class MainForm : Form
 
         DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, x + 8, y + 221, w - 16, 18, wrap);
         DrawCellText(g, b.Receiver, heading, black, x + 8, y + 242, w - 16, 28, wrap);
-        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, x + 8, y + 292, w - 16, 18, wrap);
-        DrawCellText(g, b.ReceiverAddress, normal, black, x + 8, y + 292, w - 16, 65, wrap);
-        g.DrawLine(pen, x + 7, y + 361, x + w - 7, y + 361);
+        // Keep mobile and address in separate rows so neither overwrites the other.
+        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, x + 8, y + 275, w - 16, 18, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, x + 8, y + 296, w - 16, 62, wrap);
+        g.DrawLine(pen, x + 7, y + 365, x + w - 7, y + 365);
 
-        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, x + 8, y + 388, w - 16, 18, wrap);
-        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, x + 8, y + 388, w - 16, 30, wrap);
-        DrawCellText(g, b.SenderAddress, small, black, x + 8, y + 420, w - 16, 35, wrap);
+        // Sender heading, sender name/mobile and address each get their own space.
+        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, x + 8, y + 373, w - 16, 18, wrap);
+        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, x + 8, y + 394, w - 16, 25, wrap);
+        DrawCellText(g, b.SenderAddress, small, black, x + 8, y + 422, w - 16, 35, wrap);
         g.DrawLine(pen, x + 7, y + 460, x + w - 7, y + 460);
 
         DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, x + 8, y + 467, w - 16, 20, wrap);
         DrawCellText(g, "WEIGHT: " + b.Weight + " KG     SERVICE: " + b.Service, bold, black, x + 8, y + 489, w - 16, 20, wrap);
-        DrawCellText(g, "BOOKING DATE: " + b.Date + "     REF: " + b.BillNo, small, black, x + 8, y + 532, w - 16, 18, wrap);
+        DrawCellText(g, "BOOKING DATE: " + b.Date + "     REF: " + b.BillNo, small, black, x + 8, y + 510, w - 16, 18, wrap);
         if (!string.IsNullOrWhiteSpace(b.Remarks))
-            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, x + 8, y + 532, w - 16, 25, wrap);
+            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, x + 8, y + 530, w - 16, 24, wrap);
         DrawCellText(g, "HANDLE WITH CARE  |  ABHISHEK LOGISTICS", bold, blue, x + 8, y + e.MarginBounds.Height - 28, w - 16, 18, wrap);
         e.HasMorePages = false;
     }
