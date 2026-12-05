@@ -525,13 +525,14 @@ public class MainForm : Form
 
     void BuildHistory(TabPage page)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12) }; page.Controls.Add(p);
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12), AutoScroll = true }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Saved Bookings / पुरानी बिलिंग", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(16, 15) });
         search.Location = new Point(14, 55); search.Width = 300; search.PlaceholderText = "Search bill no., AWB, sender or receiver"; search.TextChanged += (_, _) => RefreshGrid(); p.Controls.Add(search);
         var reload = new Button { Text = "Refresh", Location = new Point(325, 53), Width = 85 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
         var import = new Button { Text = "Import Backup", Location = new Point(418, 53), Width = 115 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
         grid.Location = new Point(14, 145); grid.Size = new Size(880, 500); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = true;
+        grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True; grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
         AddGridColumn("Bill No.", "BillNo", 95); AddGridColumn("Date", "Date", 85); AddGridColumn("Company", "Company", 85); AddGridColumn("AWB", "Awb", 120); AddGridColumn("Receiver", "Receiver", 120); AddGridColumn("Customer ₹", "Amount", 85); AddGridColumn("Courier Cost ₹", "CourierCost", 95); AddGridColumn("Profit ₹", "BookingProfit", 85);
         p.Controls.Add(grid);
         var actions = new FlowLayoutPanel { Location = new Point(14, 95), Size = new Size(880, 42), Anchor = AnchorStyles.Top | AnchorStyles.Left, WrapContents = false };
@@ -581,6 +582,7 @@ public class MainForm : Form
         p.Controls.Add(add);
         expenseGrid.SetBounds(20, 170, 850, 495); expenseGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         expenseGrid.ReadOnly = true; expenseGrid.AllowUserToAddRows = false; expenseGrid.AutoGenerateColumns = false;
+        expenseGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True; expenseGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 140 });
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Category", DataPropertyName = "Category", Width = 180 });
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", DataPropertyName = "Details", Width = 350 });
@@ -598,7 +600,7 @@ public class MainForm : Form
 
     void BuildProfitReport(TabPage page)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) }; page.Controls.Add(p);
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Profit & Loss Report / मुनाफा रिपोर्ट", Font = new Font("Segoe UI", 18, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(20, 18) });
         p.Controls.Add(new Label { Text = "From", Location = new Point(22, 75), AutoSize = true });
         reportFrom.SetBounds(22, 98, 160, 28); reportFrom.Format = DateTimePickerFormat.Custom; reportFrom.CustomFormat = "yyyy-MM-dd"; reportFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); p.Controls.Add(reportFrom);
@@ -774,6 +776,7 @@ public class MainForm : Form
         }; p.Controls.Add(add);
         dueGrid.SetBounds(20, 165, 1080, 470); dueGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         dueGrid.ReadOnly = true; dueGrid.AllowUserToAddRows = false; dueGrid.AutoGenerateColumns = false; dueGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; dueGrid.MultiSelect = false;
+        dueGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True; dueGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
         dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Type", DataPropertyName = "Source", Width = 100 });
         dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Customer", DataPropertyName = "Customer", Width = 160 });
         dueGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Mobile", DataPropertyName = "Mobile", Width = 115 });
@@ -1418,7 +1421,9 @@ public class MainForm : Form
 
     static void DrawCellText(Graphics g,string value,Font font,Brush brush,float x,float y,float width,float height,StringFormat format)
     {
-        // Wrap long addresses and reduce font size gradually to use the available box.
+        // Fit long names/addresses into their allotted print box. If even the
+        // smallest readable font needs more height, compress line spacing
+        // vertically rather than silently clipping the remaining text.
         var bounds = new RectangleF(x, y, Math.Max(1, width), Math.Max(1, height));
         var state = g.Save();
         Font? fitted = null;
@@ -1429,15 +1434,28 @@ public class MainForm : Form
             fitFormat.Trimming = StringTrimming.None;
             fitFormat.FormatFlags &= ~StringFormatFlags.LineLimit;
             float size = font.Size;
-            do
+            SizeF measured;
+            while (true)
             {
                 fitted?.Dispose();
                 fitted = new Font(font.FontFamily, size, font.Style, GraphicsUnit.Point);
-                var measured = g.MeasureString(value ?? "", fitted, new SizeF(bounds.Width, 10000), fitFormat);
-                if (measured.Height <= bounds.Height || size <= 5.5f) break;
-                size = Math.Max(5.5f, size - 0.5f);
-            } while (true);
-            g.DrawString(value ?? "", fitted!, brush, bounds, fitFormat);
+                measured = g.MeasureString(value ?? "", fitted, new SizeF(bounds.Width, 10000), fitFormat);
+                if (measured.Height <= bounds.Height || size <= 4.5f) break;
+                size = Math.Max(4.5f, size - 0.5f);
+            }
+
+            if (measured.Height > bounds.Height && measured.Height > 0)
+            {
+                float verticalScale = Math.Max(0.12f, bounds.Height / measured.Height);
+                g.TranslateTransform(0, bounds.Top);
+                g.ScaleTransform(1f, verticalScale);
+                var compressedBounds = new RectangleF(bounds.Left, 0, bounds.Width, bounds.Height / verticalScale);
+                g.DrawString(value ?? "", fitted!, brush, compressedBounds, fitFormat);
+            }
+            else
+            {
+                g.DrawString(value ?? "", fitted!, brush, bounds, fitFormat);
+            }
         }
         finally
         {
