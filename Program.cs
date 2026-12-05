@@ -268,9 +268,18 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
         // Exact logo images supplied by the shop owner, side-by-side at the top-right.
-        AddLogoImage(p, "abhishek-logistics.jpg", 545, 14, 112, 62);
-        AddLogoImage(p, "dtdc.jpg", 665, 14, 92, 62);
-        AddLogoImage(p, "delhivery.jpg", 765, 14, 118, 62);
+        var logoOwn = AddLogoImage(p, "abhishek-logistics.jpg", 0, 14, 112, 62);
+        var logoDtdc = AddLogoImage(p, "dtdc.jpg", 0, 14, 92, 62);
+        var logoDelhivery = AddLogoImage(p, "delhivery.jpg", 0, 14, 118, 62);
+        void PositionDashboardLogos()
+        {
+            int right = p.ClientSize.Width - p.Padding.Right - 8;
+            logoDelhivery.Location = new Point(right - logoDelhivery.Width, 14);
+            logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 14);
+            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 14);
+        }
+        p.Resize += (_, _) => PositionDashboardLogos();
+        PositionDashboardLogos();
 
         AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
         AddDashboardCard(p, "आज की बिक्री", dashSales, 300, 100);
@@ -319,7 +328,7 @@ public class MainForm : Form
         return result;
     }
 
-    void AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
+    PictureBox AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
     {
         var picture = new PictureBox
         {
@@ -346,6 +355,7 @@ public class MainForm : Form
             picture.Image = null;
         }
         parent.Controls.Add(picture);
+        return picture;
     }
 
     Image? LoadCourierLogo(string fileName)
@@ -606,7 +616,7 @@ public class MainForm : Form
         // and calendar button never collide with the border.
         var filterPanel = new Panel
         {
-            Location = new Point(20, 66), Size = new Size(560, 88),
+            Location = new Point(20, 66), Size = new Size(570, 112),
             BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White,
             Padding = new Padding(12)
         };
@@ -629,7 +639,7 @@ public class MainForm : Form
         filterPanel.Controls.Add(reportTo);
         filterPanel.Controls.Add(show);
         p.Controls.Add(filterPanel);
-        profitSummary.SetBounds(22, 170, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
+        profitSummary.SetBounds(22, 194, 1000, 300); profitSummary.Font = new Font("Segoe UI", 15, FontStyle.Regular); profitSummary.ForeColor = Color.FromArgb(35,55,75); p.Controls.Add(profitSummary);
         RefreshProfitReport();
     }
 
