@@ -477,7 +477,8 @@ public class MainForm : Form
         Receiver=GetInput("Receiver"), ReceiverMobile=GetInput("ReceiverMobile"), ReceiverAddress=GetInput("ReceiverAddress"),
         Destination=GetInput("Destination"), Weight=GetInput("Weight"), Service=GetInput("Service"),
         Amount=decimal.TryParse(GetInput("Amount"), out var a) ? a : 0,
-        AmountReceived=decimal.TryParse(GetInput("AmountReceived"), out var received) ? received : (decimal.TryParse(GetInput("Amount"), out var totalAmount) ? totalAmount : 0),
+        // Blank received amount means no payment received yet; do not silently mark the booking as fully paid.
+        AmountReceived=decimal.TryParse(GetInput("AmountReceived"), out var received) ? received : 0,
         CourierCost=decimal.TryParse(GetInput("CourierCost"), out var cc) ? cc : 0,
         Remarks=GetInput("Remarks")
     };
@@ -539,7 +540,7 @@ public class MainForm : Form
         foreach (var kv in inputs) if (kv.Key != "Company" && kv.Key != "Service") kv.Value.Text = "";
         if (inputs.TryGetValue("BillNo", out var billControl)) billControl.Enabled = true;
         ((ComboBox)inputs["Company"]).SelectedIndex = 0; ((ComboBox)inputs["Service"]).SelectedIndex = 0;
-        SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd")); SetInput("BillNo", NextBillNo());
+        SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd")); SetInput("BillNo", NextBillNo()); SetInput("AmountReceived", "0");
     }
 
     string NextBillNo()
