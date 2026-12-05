@@ -1133,16 +1133,24 @@ public class MainForm : Form
     {
         using var black=new SolidBrush(Color.Black);
         using var headerBack=new SolidBrush(Color.FromArgb(238,244,251));
-        using var format=new StringFormat { Trimming=StringTrimming.EllipsisWord, FormatFlags=StringFormatFlags.LineLimit };
+        using var format=new StringFormat { Trimming=StringTrimming.None, FormatFlags=0 };
         g.DrawRectangle(pen,x,y,w,h); g.FillRectangle(headerBack,x+1,y+1,w-2,24);
         DrawCellText(g,heading,bold,blue,x+7,y+4,w-14,17,format);
+
+        // Keep name and mobile compact; reserve the remaining box height for a wrapped address.
         float yy=y+30;
-        foreach(var item in lines){
-            DrawCellText(g,item.Item1+":",bold,black,x+7,yy,w-14,15,format); yy+=14;
-            float available=Math.Max(16,y+h-yy-5);
-            float textHeight=item.Item1.Equals("Address",StringComparison.OrdinalIgnoreCase)?Math.Min(available,48):Math.Min(available,20);
-            DrawCellText(g,item.Item2,normal,black,x+7,yy,w-14,textHeight,format); yy+=textHeight+3;
-            if(yy>=y+h-4) break;
+        foreach(var item in lines.Where(v => !v.Item1.Equals("Address",StringComparison.OrdinalIgnoreCase)))
+        {
+            DrawCellText(g,item.Item1 + ": " + item.Item2,normal,black,x+7,yy,w-14,22,format);
+            yy+=23;
+        }
+        var address=lines.FirstOrDefault(v => v.Item1.Equals("Address",StringComparison.OrdinalIgnoreCase));
+        if(address.Item1 != null)
+        {
+            DrawCellText(g,"Address:",bold,black,x+7,yy,w-14,14,format);
+            yy+=15;
+            float available=Math.Max(12,y+h-yy-5);
+            DrawCellText(g,address.Item2,normal,black,x+7,yy,w-14,available,format);
         }
     }
 }
