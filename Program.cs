@@ -71,11 +71,72 @@ public class AppSettings
 
 static class Program
 {
+    private static readonly string LogDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AbhishekLogistics");
+    private static string LogFile => Path.Combine(LogDirectory, "error_log.txt");
+
     [STAThread]
     static void Main()
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (_, e) => LogAndShow(e.Exception, "Windows Forms");
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                LogAndShow(e.ExceptionObject as Exception ?? new Exception(e.ExceptionObject?.ToString() ?? "Unknown error"), "AppDomain");
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                WriteLog(e.Exception, "Background task");
+                e.SetObserved();
+            };
+
+            ApplicationConfiguration.Initialize();
+            Application.Run(new MainForm());
+        }
+        catch (Exception ex)
+        {
+            LogAndShow(ex, "Application startup");
+        }
+    }
+
+    private static void LogAndShow(Exception exception, string source)
+    {
+        WriteLog(exception, source);
+        try
+        {
+            MessageBox.Show(
+                "Abhishek Logistics ko start karte waqt error aayi.\n\n" +
+                "Error log yahan save hua hai:\n" + LogFile +
+                "\n\nKripya is file ko support ke liye bhejein.\n\n" +
+                exception.Message,
+                "Abhishek Logistics - Startup Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+        catch
+        {
+            // Logging must remain available even if the message box cannot be shown.
+        }
+    }
+
+    private static void WriteLog(Exception exception, string source)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            File.AppendAllText(LogFile,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Source: {source}{Environment.NewLine}" +
+                $"OS: {Environment.OSVersion}{Environment.NewLine}" +
+                $"64-bit OS: {Environment.Is64BitOperatingSystem}; 64-bit process: {Environment.Is64BitProcess}{Environment.NewLine}" +
+                exception + Environment.NewLine +
+                new string('-', 72) + Environment.NewLine);
+        }
+        catch
+        {
+            // Never let a logging failure hide the original application exception.
+        }
     }
 }
 
