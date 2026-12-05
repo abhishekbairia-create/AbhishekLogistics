@@ -316,7 +316,8 @@ public class MainForm : Form
             Size = new Size(width, height),
             BackColor = Color.White,
             SizeMode = PictureBoxSizeMode.Zoom,
-            BorderStyle = BorderStyle.FixedSingle
+            BorderStyle = BorderStyle.FixedSingle,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
         };
         if (File.Exists(path))
         {
@@ -704,7 +705,7 @@ public class MainForm : Form
     void SaveBookings()
     {
         Directory.CreateDirectory(dataDir);
-        File.WriteAllText(DataFile, JsonSerializer.Serialize(bookings.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+        WriteDataFileSafely(DataFile, JsonSerializer.Serialize(bookings.ToList(), new JsonSerializerOptions { WriteIndented = true }));
     }
 
     void LoadManualDues()
@@ -716,7 +717,7 @@ public class MainForm : Form
     void SaveManualDues()
     {
         Directory.CreateDirectory(dataDir);
-        File.WriteAllText(DueFile, JsonSerializer.Serialize(manualDues.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+        WriteDataFileSafely(DueFile, JsonSerializer.Serialize(manualDues.ToList(), new JsonSerializerOptions { WriteIndented = true }));
     }
 
     void LoadExpenses()
@@ -728,7 +729,7 @@ public class MainForm : Form
     void SaveExpenses()
     {
         Directory.CreateDirectory(dataDir);
-        File.WriteAllText(ExpenseFile, JsonSerializer.Serialize(expenses.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+        WriteDataFileSafely(ExpenseFile, JsonSerializer.Serialize(expenses.ToList(), new JsonSerializerOptions { WriteIndented = true }));
     }
 
     void RefreshGrid()
@@ -835,6 +836,21 @@ public class MainForm : Form
         bookings.Remove(b); SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
     }
 
+    void WriteDataFileSafely(string path, string content)
+    {
+        Directory.CreateDirectory(dataDir);
+        string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tempPath, content);
+            File.Move(tempPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
     void LoadSettings()
     {
         try
@@ -847,7 +863,7 @@ public class MainForm : Form
 
     void SaveSettings()
     {
-        File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new AppSettings { GoogleDriveFolder = driveFolder }, new JsonSerializerOptions { WriteIndented = true }));
+        WriteDataFileSafely(SettingsFile, JsonSerializer.Serialize(new AppSettings { GoogleDriveFolder = driveFolder }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     void ConfigureDriveFolder()
