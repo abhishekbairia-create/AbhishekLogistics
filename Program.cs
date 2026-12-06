@@ -419,8 +419,18 @@ public class MainForm : Form
         float gap = 10;
         float ownW = Math.Min(92, maxWidth * 0.38f);
         float courierW = maxWidth - ownW - gap;
-        if (own != null) g.DrawImage(own, x, y, ownW, height);
-        if (courier != null) g.DrawImage(courier, x + ownW + gap, y, courierW, height);
+
+        // The Abhishek logo is square artwork. Keep its aspect ratio and center
+        // it in its reserved area instead of stretching it into a wide rectangle.
+        if (own != null)
+        {
+            float ownSize = Math.Min(ownW, height);
+            float ownX = x + (ownW - ownSize) / 2f;
+            float ownY = y + (height - ownSize) / 2f;
+            g.DrawImage(own, ownX, ownY, ownSize, ownSize);
+        }
+        if (courier != null)
+            g.DrawImage(courier, x + ownW + gap, y, courierW, height);
     }
 
     void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
