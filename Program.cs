@@ -402,8 +402,8 @@ public class MainForm : Form
     {
         // Match the selected booking company, not a fixed/default courier logo.
         var selected = (company ?? "").Trim();
-        if (selected.Equals("DTDC", StringComparison.OrdinalIgnoreCase)) return "dtdc.jpg";
-        if (selected.Equals("Delhivery", StringComparison.OrdinalIgnoreCase)) return "delhivery.jpg";
+        if (selected.Contains("DTDC", StringComparison.OrdinalIgnoreCase)) return "dtdc.jpg";
+        if (selected.Contains("Delhivery", StringComparison.OrdinalIgnoreCase)) return "delhivery.jpg";
         return "";
     }
 
@@ -1068,7 +1068,7 @@ public class MainForm : Form
         }
 
         var choice = MessageBox.Show(
-            "YES = A4 Landscape par ek hi page mein Bill LEFT aur Shipping Label RIGHT side-by-side.\r\n\r\nNO = dono alag-alag 4x6 inch paper par.\r\n\r\nCANCEL = print band karein.",
+            "YES = A4 Portrait par ek hi page mein Bill LEFT aur Shipping Label RIGHT side-by-side (har box 3.89 x 5.60 inch).\r\n\r\nNO = dono alag-alag 4x6 inch paper par.\r\n\r\nCANCEL = print band karein.",
             "Print Both - Paper Size",
             MessageBoxButtons.YesNoCancel,
             MessageBoxIcon.Question);
@@ -1080,8 +1080,8 @@ public class MainForm : Form
             if (choice == DialogResult.Yes)
             {
                 combinedPrintDoc.DocumentName = "A4 Side by Side Bill + Label - " + b.BillNo;
-                combinedPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 1169, 827);
-                combinedPrintDoc.DefaultPageSettings.Landscape = true;
+                combinedPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
+                combinedPrintDoc.DefaultPageSettings.Landscape = false;
                 combinedPrintDoc.DefaultPageSettings.Margins = new Margins(18, 18, 18, 18);
                 using var dialog = new PrintDialog { Document = combinedPrintDoc, UseEXDialog = true, AllowPrintToFile = true };
                 if (dialog.ShowDialog(this) == DialogResult.OK)
