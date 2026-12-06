@@ -329,7 +329,7 @@ public class MainForm : Form
 
         using var normalizedPng = new MemoryStream();
         using (var decoded = SixLabors.ImageSharp.Image.Load(imageBytes))
-            decoded.SaveAsPng(normalizedPng);
+            decoded.Save(normalizedPng, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
         normalizedPng.Position = 0;
 
         using var sourceImage = Image.FromStream(normalizedPng);
