@@ -176,6 +176,7 @@ public class MainForm : Form
     readonly PrintDocument labelPrintDoc = new();
     readonly PrintDocument combinedPrintDoc = new();
     Booking? lastSavedBooking;
+    Panel? dashboardLogoHeader;
 
     public MainForm()
     {
@@ -195,6 +196,7 @@ public class MainForm : Form
         FormClosing += (_, _) => AutomaticDriveBackup();
 
         var header = new Panel { Dock = DockStyle.Top, Height = 86, BackColor = Color.FromArgb(18, 61, 112) };
+        dashboardLogoHeader = header;
         var title = new Label { Text = "ABHISHEK LOGISTICS", ForeColor = Color.White, Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoSize = true, Location = new Point(22, 8) };
         var sub = new Label { Text = "DTDC  |  DELHIVERY COURIER BOOKING & BILLING     •     7071919194", ForeColor = Color.FromArgb(220,235,250), AutoSize = true, Location = new Point(25, 48) };
         header.Controls.Add(title); header.Controls.Add(sub); Controls.Add(header);
@@ -268,17 +270,17 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
         // Put the three logos in the visible top-right header, above the dashboard content.
-        var logoOwn = AddLogoImage(header, "abhishek-logistics.jpg", 0, 12, 112, 62);
-        var logoDtdc = AddLogoImage(header, "dtdc.jpg", 0, 12, 92, 62);
-        var logoDelhivery = AddLogoImage(header, "delhivery.jpg", 0, 12, 118, 62);
+        var logoOwn = AddLogoImage(dashboardLogoHeader!, "abhishek-logistics.jpg", 0, 12, 112, 62);
+        var logoDtdc = AddLogoImage(dashboardLogoHeader!, "dtdc.jpg", 0, 12, 92, 62);
+        var logoDelhivery = AddLogoImage(dashboardLogoHeader!, "delhivery.jpg", 0, 12, 118, 62);
         void PositionDashboardLogos()
         {
-            int right = header.ClientSize.Width - 18;
+            int right = dashboardLogoHeader!.ClientSize.Width - 18;
             logoDelhivery.Location = new Point(right - logoDelhivery.Width, 12);
             logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 12);
             logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 12);
         }
-        header.Resize += (_, _) => PositionDashboardLogos();
+        dashboardLogoHeader!.Resize += (_, _) => PositionDashboardLogos();
         PositionDashboardLogos();
 
         AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
