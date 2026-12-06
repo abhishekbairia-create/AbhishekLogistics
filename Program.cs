@@ -302,8 +302,10 @@ public class MainForm : Form
 
     Image LoadResizedLogo(string fileName, int boxWidth, int boxHeight)
     {
-        // Prefer an embedded image, but also support the Assets folder beside the EXE.
-        Image? sourceImage = null;
+        // Decode original logo bytes with ImageSharp, then convert them to a
+        // standard PNG stream before passing the image to Windows GDI+.
+        // This avoids GDI+ JPEG decoder failures seen on the shop laptop.
+        byte[] imageBytes;
         var assembly = Assembly.GetExecutingAssembly();
         string? resourceName = assembly.GetManifestResourceNames()
             .FirstOrDefault(name => name.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase));
@@ -311,42 +313,40 @@ public class MainForm : Form
         if (resourceName != null)
         {
             using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                using var decoded = Image.FromStream(stream);
-                sourceImage = new Bitmap(decoded);
-            }
+            if (stream == null)
+                throw new FileNotFoundException("Embedded logo stream not found: " + fileName);
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            imageBytes = buffer.ToArray();
         }
-
-        if (sourceImage == null)
+        else
         {
             string externalPath = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
-            if (File.Exists(externalPath))
-            {
-                using var decoded = Image.FromFile(externalPath);
-                sourceImage = new Bitmap(decoded);
-            }
+            if (!File.Exists(externalPath))
+                throw new FileNotFoundException("Logo not found in EXE resources or Assets folder: " + fileName);
+            imageBytes = File.ReadAllBytes(externalPath);
         }
 
-        if (sourceImage == null)
-            throw new FileNotFoundException("Logo not found in EXE resources or Assets folder: " + fileName);
+        using var normalizedPng = new MemoryStream();
+        using (var decoded = SixLabors.ImageSharp.Image.Load(imageBytes))
+            decoded.SaveAsPng(normalizedPng);
+        normalizedPng.Position = 0;
 
-        using (sourceImage)
+        using var sourceImage = Image.FromStream(normalizedPng);
+        using var detachedImage = new Bitmap(sourceImage);
+        double scale = Math.Min((double)boxWidth / detachedImage.Width, (double)boxHeight / detachedImage.Height);
+        int w = Math.Max(1, (int)Math.Round(detachedImage.Width * scale));
+        int h = Math.Max(1, (int)Math.Round(detachedImage.Height * scale));
+        var result = new Bitmap(boxWidth, boxHeight, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(result))
         {
-            double scale = Math.Min((double)boxWidth / sourceImage.Width, (double)boxHeight / sourceImage.Height);
-            int w = Math.Max(1, (int)Math.Round(sourceImage.Width * scale));
-            int h = Math.Max(1, (int)Math.Round(sourceImage.Height * scale));
-            var result = new Bitmap(boxWidth, boxHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(result))
-            {
-                g.Clear(Color.White);
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-                g.DrawImage(sourceImage, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
-            }
-            return result;
+            g.Clear(Color.White);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(detachedImage, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
         }
+        return result;
     }
 
     PictureBox AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
