@@ -267,18 +267,18 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
-        // Exact logo images supplied by the shop owner, side-by-side at the top-right.
-        var logoOwn = AddLogoImage(p, "abhishek-logistics.jpg", 0, 14, 112, 62);
-        var logoDtdc = AddLogoImage(p, "dtdc.jpg", 0, 14, 92, 62);
-        var logoDelhivery = AddLogoImage(p, "delhivery.jpg", 0, 14, 118, 62);
+        // Put the three logos in the visible top-right header, above the dashboard content.
+        var logoOwn = AddLogoImage(header, "abhishek-logistics.jpg", 0, 12, 112, 62);
+        var logoDtdc = AddLogoImage(header, "dtdc.jpg", 0, 12, 92, 62);
+        var logoDelhivery = AddLogoImage(header, "delhivery.jpg", 0, 12, 118, 62);
         void PositionDashboardLogos()
         {
-            int right = p.ClientSize.Width - p.Padding.Right - 8;
-            logoDelhivery.Location = new Point(right - logoDelhivery.Width, 14);
-            logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 14);
-            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 14);
+            int right = header.ClientSize.Width - 18;
+            logoDelhivery.Location = new Point(right - logoDelhivery.Width, 12);
+            logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 12);
+            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 12);
         }
-        p.Resize += (_, _) => PositionDashboardLogos();
+        header.Resize += (_, _) => PositionDashboardLogos();
         PositionDashboardLogos();
 
         AddDashboardCard(p, "आज की बुकिंग", dashBookings, 22, 100);
