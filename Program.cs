@@ -1120,8 +1120,10 @@ public class MainForm : Form
         if (b == null) { e.HasMorePages = false; return; }
         var g = e.Graphics!;
         float x = e.MarginBounds.Left, y = e.MarginBounds.Top;
-        float totalW = e.MarginBounds.Width, h = e.MarginBounds.Height;
-        float gap = 14, panelW = (totalW - gap) / 2f;
+        float totalW = e.MarginBounds.Width;
+        // Each print panel is designed for 3.89 x 5.60 inches on A4 portrait.
+        float h = Math.Min(560f, e.MarginBounds.Height);
+        float gap = 13f, panelW = (totalW - gap) / 2f;
         float left = x, right = x + panelW + gap;
         using var blue = new SolidBrush(Color.FromArgb(18, 61, 112));
         using var black = new SolidBrush(Color.Black);
@@ -1167,20 +1169,20 @@ public class MainForm : Form
         DrawCellText(g, b.Awb, heading, black, right + 10, y + 89, panelW - 20, 26, wrap);
         DrawBarcode(g, b.Awb, right + 10, y + 119, panelW - 20, 58);
         DrawCellText(g, b.Awb, bold, black, right + 10, y + 180, panelW - 20, 18, wrap);
-        g.DrawLine(pen, right + 8, y + 205, right + panelW - 8, y + 205);
-        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, right + 10, y + 214, panelW - 20, 18, wrap);
-        DrawCellText(g, b.Receiver, heading, black, right + 10, y + 235, panelW - 20, 28, wrap);
-        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, right + 10, y + 266, panelW - 20, 19, wrap);
-        DrawCellText(g, b.ReceiverAddress, normal, black, right + 10, y + 288, panelW - 20, 90, wrap);
-        g.DrawLine(pen, right + 8, y + 386, right + panelW - 8, y + 386);
-        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, right + 10, y + 395, panelW - 20, 18, wrap);
-        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, right + 10, y + 416, panelW - 20, 32, wrap);
-        DrawCellText(g, b.SenderAddress, normal, black, right + 10, y + 452, panelW - 20, 78, wrap);
-        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, right + 10, y + 536, panelW - 20, 20, wrap);
-        DrawCellText(g, "WEIGHT: " + b.Weight + " Kg    SERVICE: " + b.Service, bold, black, right + 10, y + 559, panelW - 20, 20, wrap);
-        DrawCellText(g, "BOOKING DATE: " + b.Date + "    REF: " + b.BillNo, small, black, right + 10, y + 582, panelW - 20, 18, wrap);
+        g.DrawLine(pen, right + 8, y + 195, right + panelW - 8, y + 195);
+        DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, right + 10, y + 203, panelW - 20, 18, wrap);
+        DrawCellText(g, b.Receiver, heading, black, right + 10, y + 223, panelW - 20, 25, wrap);
+        DrawCellText(g, "Mobile: " + b.ReceiverMobile, bold, black, right + 10, y + 250, panelW - 20, 18, wrap);
+        DrawCellText(g, b.ReceiverAddress, normal, black, right + 10, y + 271, panelW - 20, 58, wrap);
+        g.DrawLine(pen, right + 8, y + 336, right + panelW - 8, y + 336);
+        DrawCellText(g, "SHIP FROM / SENDER", bold, blue, right + 10, y + 343, panelW - 20, 18, wrap);
+        DrawCellText(g, b.Sender + "  |  " + b.SenderMobile, normal, black, right + 10, y + 364, panelW - 20, 27, wrap);
+        DrawCellText(g, b.SenderAddress, normal, black, right + 10, y + 394, panelW - 20, 56, wrap);
+        DrawCellText(g, "DESTINATION: " + b.Destination, bold, black, right + 10, y + 455, panelW - 20, 20, wrap);
+        DrawCellText(g, "WEIGHT: " + b.Weight + " Kg    SERVICE: " + b.Service, bold, black, right + 10, y + 478, panelW - 20, 20, wrap);
+        DrawCellText(g, "BOOKING DATE: " + b.Date + "    REF: " + b.BillNo, small, black, right + 10, y + 501, panelW - 20, 18, wrap);
         if (!string.IsNullOrWhiteSpace(b.Remarks))
-            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, right + 10, y + 604, panelW - 20, 45, wrap);
+            DrawCellText(g, "REMARKS: " + b.Remarks, small, black, right + 10, y + 522, panelW - 20, 22, wrap);
         DrawCellText(g, "HANDLE WITH CARE  |  ABHISHEK LOGISTICS", bold, blue,
             right + 10, y + h - 28, panelW - 20, 18, wrap);
         e.HasMorePages = false;
