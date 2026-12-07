@@ -280,7 +280,11 @@ public class MainForm : Form
             int right = dashboardLogoHeader!.ClientSize.Width - 18;
             logoDelhivery.Location = new Point(right - logoDelhivery.Width, 12);
             logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 12);
-            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 12);
+            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 7);
+            // Reassert the own-logo z-order after every header resize.
+            dashboardLogoHeader.Controls.SetChildIndex(logoOwn, 0);
+            logoOwn.BringToFront();
+            logoOwn.Invalidate();
         }
         dashboardLogoHeader!.Resize += (_, _) => PositionDashboardLogos();
         PositionDashboardLogos();
@@ -387,6 +391,13 @@ public class MainForm : Form
             picture.Image = null;
         }
         parent.Controls.Add(picture);
+
+        // Keep the logo image above every other header child control.
+        // This prevents a later-added label/panel from painting over the
+        // lower ABHISHEK LOGISTICS lettering.
+        parent.Controls.SetChildIndex(picture, 0);
+        picture.BringToFront();
+        picture.Invalidate();
         return picture;
     }
 
