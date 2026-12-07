@@ -280,7 +280,7 @@ public class MainForm : Form
             int right = dashboardLogoHeader!.ClientSize.Width - 18;
             logoDelhivery.Location = new Point(right - logoDelhivery.Width, 12);
             logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 12);
-            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 7);
+            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 12);
             // Reassert the own-logo z-order after every header resize.
             dashboardLogoHeader.Controls.SetChildIndex(logoOwn, 0);
             logoOwn.BringToFront();
