@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing.Printing;
 using System.Text.Json;
 using System.Drawing.Imaging;
@@ -1070,6 +1071,66 @@ public class MainForm : Form
         catch (Exception ex) { MessageBox.Show("Backup import nahi hua: " + ex.Message); }
     }
 
+    string CreatePdfAndOpenInChrome(PrintDocument document, string fileName)
+    {
+        string previewDir = Path.Combine(dataDir, "PrintPreview");
+        Directory.CreateDirectory(previewDir);
+        string safeName = string.Concat(Path.GetFileNameWithoutExtension(fileName).Select(c =>
+            Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        string pdfPath = Path.Combine(previewDir, safeName + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".pdf");
+
+        string? chromePath = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google", "Chrome", "Application", "chrome.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Google", "Chrome", "Application", "chrome.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "Application", "chrome.exe")
+        }.FirstOrDefault(File.Exists);
+        if (chromePath == null)
+            throw new FileNotFoundException("Google Chrome nahi mila. Chrome install karke dobara try karein.");
+
+        var originalPrinter = document.PrinterSettings;
+        var originalController = document.PrintController;
+        try
+        {
+            var pdfPrinter = new PrinterSettings
+            {
+                PrinterName = "Microsoft Print to PDF",
+                PrintToFile = true,
+                PrintFileName = pdfPath
+            };
+            if (!pdfPrinter.IsValid)
+                throw new InvalidOperationException("Windows mein Microsoft Print to PDF available nahi hai. Windows Printers mein ise enable karein.");
+
+            document.PrinterSettings = pdfPrinter;
+            document.PrintController = new StandardPrintController();
+            document.Print();
+        }
+        finally
+        {
+            document.PrinterSettings = originalPrinter;
+            document.PrintController = originalController;
+        }
+
+        // The PDF printer can finish writing just after Print() returns.
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (File.Exists(pdfPath) && new FileInfo(pdfPath).Length > 0)
+                break;
+            Thread.Sleep(200);
+        }
+        if (!File.Exists(pdfPath) || new FileInfo(pdfPath).Length == 0)
+            throw new IOException("PDF file create nahi hui. Microsoft Print to PDF printer check karein.");
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = chromePath,
+            Arguments = "--new-window \"" + pdfPath + "\"",
+            UseShellExecute = false
+        });
+        return pdfPath;
+    }
+
     void PreviewBooking(Booking b)
     {
         try
@@ -1079,10 +1140,9 @@ public class MainForm : Form
             printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
             printDoc.DefaultPageSettings.Landscape = false;
             printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-            using var preview = new PrintPreviewDialog { Document = printDoc, Width = 1000, Height = 750, StartPosition = FormStartPosition.CenterParent };
-            preview.ShowDialog(this);
+            CreatePdfAndOpenInChrome(printDoc, "Bill-" + b.BillNo);
         }
-        catch (Exception ex) { MessageBox.Show("Bill preview nahi khul paya. " + ex.Message, "Preview Error"); }
+        catch (Exception ex) { MessageBox.Show("Chrome mein bill preview nahi khul paya. " + ex.Message, "Preview Error"); }
     }
 
     void PrintBothBookingAndLabel()
@@ -1115,9 +1175,7 @@ public class MainForm : Form
                 combinedPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
                 combinedPrintDoc.DefaultPageSettings.Landscape = false;
                 combinedPrintDoc.DefaultPageSettings.Margins = new Margins(18, 18, 18, 18);
-                using var dialog = new PrintDialog { Document = combinedPrintDoc, UseEXDialog = true, AllowPrintToFile = true };
-                if (dialog.ShowDialog(this) == DialogResult.OK)
-                    combinedPrintDoc.Print();
+                CreatePdfAndOpenInChrome(combinedPrintDoc, "A4-Bill-Shipping-Label-" + b.BillNo);
             }
             else
             {
@@ -1125,19 +1183,13 @@ public class MainForm : Form
                 printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
                 printDoc.DefaultPageSettings.Landscape = false;
                 printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-                using (var billDialog = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true })
-                {
-                    if (billDialog.ShowDialog(this) != DialogResult.OK) return;
-                    printDoc.Print();
-                }
+                CreatePdfAndOpenInChrome(printDoc, "4x6-Bill-" + b.BillNo);
 
                 labelPrintDoc.DocumentName = "4x6 Shipping Label - " + b.Awb;
                 labelPrintDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
                 labelPrintDoc.DefaultPageSettings.Landscape = false;
                 labelPrintDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-                using var labelDialog = new PrintDialog { Document = labelPrintDoc, UseEXDialog = true, AllowPrintToFile = true };
-                if (labelDialog.ShowDialog(this) != DialogResult.OK) return;
-                labelPrintDoc.Print();
+                CreatePdfAndOpenInChrome(labelPrintDoc, "4x6-Shipping-Label-" + b.Awb);
             }
         }
         catch (Exception ex)
@@ -1277,16 +1329,11 @@ public class MainForm : Form
             printDoc.DefaultPageSettings.PaperSize = new PaperSize("4 x 6 inch", 400, 600);
             printDoc.DefaultPageSettings.Landscape = false;
             printDoc.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-            using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true };
-            if (dlg.ShowDialog(this) == DialogResult.OK)
-            {
-                printDoc.Print();
-                MessageBox.Show("Print command bhej diya gaya hai. Printer ki status check karein.", "Abhishek Logistics");
-            }
+            CreatePdfAndOpenInChrome(printDoc, "Bill-" + b.BillNo);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Print nahi ho paya. Printer connection aur driver check karein.\r\n\r\n" + ex.Message, "Print Error");
+            MessageBox.Show("Chrome mein bill preview nahi khul paya. " + ex.Message, "Print Preview Error");
         }
     }
 
@@ -1307,12 +1354,7 @@ public class MainForm : Form
             printDoc.DocumentName = "Abhishek Logistics - Two Booking A4";
             printDoc.DefaultPageSettings.PaperSize = new PaperSize("A4", 827, 1169);
             printDoc.DefaultPageSettings.Landscape = false;
-            using var dlg = new PrintDialog { Document = printDoc, UseEXDialog = true, AllowPrintToFile = true };
-            if (dlg.ShowDialog(this) == DialogResult.OK)
-            {
-                printDoc.Print();
-                MessageBox.Show("Dono bookings ek A4 page par print ke liye bhej di gayi hain.", "Abhishek Logistics");
-            }
+            CreatePdfAndOpenInChrome(printDoc, "Two-Bookings-A4");
         }
         catch (Exception ex)
         {
