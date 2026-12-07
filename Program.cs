@@ -334,40 +334,10 @@ public class MainForm : Form
         using var normalizedPng = new MemoryStream();
         using (var decoded = SixLabors.ImageSharp.Image.Load<Rgba32>(imageBytes))
         {
-            // The supplied Abhishek logo asset may contain a large white canvas
-            // around a much smaller logo. Trim only the outside white margin
-            // before scaling, otherwise the visible artwork becomes tiny and
-            // can appear incomplete in the dashboard and printed documents.
-            if (fileName.Equals("abhishek-logistics.jpg", StringComparison.OrdinalIgnoreCase))
-            {
-                int left = decoded.Width, top = decoded.Height, right = -1, bottom = -1;
-                for (int py = 0; py < decoded.Height; py++)
-                {
-                    for (int px = 0; px < decoded.Width; px++)
-                    {
-                        Rgba32 pixel = decoded[px, py];
-                        bool visible = pixel.A > 12 &&
-                            (pixel.R < 246 || pixel.G < 246 || pixel.B < 246);
-                        if (!visible) continue;
-                        if (px < left) left = px;
-                        if (py < top) top = py;
-                        if (px > right) right = px;
-                        if (py > bottom) bottom = py;
-                    }
-                }
+            // Keep the complete supplied logo artwork. Do not auto-trim by
+            // pixel thresholds: JPEG background noise and pale pixels can make
+            // the crop bounds unstable and clip the lower ABHISHEK LOGISTICS text.
 
-                if (right >= left && bottom >= top)
-                {
-                    // A small safety margin keeps the outer artwork intact.
-                    int pad = Math.Max(2, Math.Min(decoded.Width, decoded.Height) / 50);
-                    left = Math.Max(0, left - pad);
-                    top = Math.Max(0, top - pad);
-                    right = Math.Min(decoded.Width - 1, right + pad);
-                    bottom = Math.Min(decoded.Height - 1, bottom + pad);
-                    decoded.Mutate(ctx => ctx.Crop(new SixLabors.ImageSharp.Rectangle(
-                        left, top, right - left + 1, bottom - top + 1)));
-                }
-            }
 
             decoded.Save(normalizedPng, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
         }
@@ -398,7 +368,7 @@ public class MainForm : Form
             Size = new Size(width, height),
             BackColor = Color.White,
             SizeMode = PictureBoxSizeMode.Zoom,
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
         try
