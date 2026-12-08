@@ -273,7 +273,7 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
         // Put the three logos in the visible top-right header, above the dashboard content.
-        var logoOwn = AddLogoImage(dashboardLogoHeader!, "abhishek-logistics.jpg", 0, 12, 112, 62);
+        var logoOwn = AddLogoImage(dashboardLogoHeader!, "abhishek-logistics.jpg", 0, 12, 145, 62);
         var logoDtdc = AddLogoImage(dashboardLogoHeader!, "dtdc.jpg", 0, 12, 92, 62);
         var logoDelhivery = AddLogoImage(dashboardLogoHeader!, "delhivery.jpg", 0, 12, 118, 62);
         void PositionDashboardLogos()
@@ -421,6 +421,49 @@ public class MainForm : Form
         }
     }
 
+    Image? LoadOriginalAspectLogo(string fileName)
+    {
+        try
+        {
+            byte[] imageBytes;
+            var assembly = Assembly.GetExecutingAssembly();
+            string? resourceName = assembly.GetManifestResourceNames()
+                .FirstOrDefault(name => name.EndsWith("." + fileName, StringComparison.OrdinalIgnoreCase));
+
+            if (resourceName != null)
+            {
+                using var stream = assembly.GetManifestResourceStream(resourceName);
+                if (stream == null) throw new FileNotFoundException("Embedded logo stream not found: " + fileName);
+                using var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                imageBytes = buffer.ToArray();
+            }
+            else
+            {
+                string externalPath = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
+                if (!File.Exists(externalPath)) throw new FileNotFoundException("Logo not found: " + fileName);
+                imageBytes = File.ReadAllBytes(externalPath);
+            }
+
+            using var normalizedPng = new MemoryStream();
+            using (var decoded = SixLabors.ImageSharp.Image.Load<Rgba32>(imageBytes))
+                decoded.Save(normalizedPng, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+            normalizedPng.Position = 0;
+            using var sourceImage = Image.FromStream(normalizedPng);
+            return new Bitmap(sourceImage);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Original-aspect logo load failed: {fileName}{Environment.NewLine}{ex}{Environment.NewLine}");
+            }
+            catch { }
+            return null;
+        }
+    }
+
     string GetCourierLogoFileName(string? company)
     {
         // Match the selected booking company, not a fixed/default courier logo.
@@ -434,21 +477,24 @@ public class MainForm : Form
     {
         // Every bill and shipping label always carries Abhishek Logistics plus
         // only the courier logo selected in that booking (DTDC or Delhivery).
-        using var own = LoadCourierLogo("abhishek-logistics.jpg");
+        // Load the shop's logo at its ORIGINAL aspect ratio. Do not pass it
+        // through the 600x600 courier-logo canvas, which padded wide artwork
+        // into a square and made the actual logo appear tiny/incomplete.
+        using var own = LoadOriginalAspectLogo("abhishek-logistics.jpg");
         var courierFile = GetCourierLogoFileName(b.Company);
         using var courier = string.IsNullOrEmpty(courierFile) ? null : LoadCourierLogo(courierFile);
         float gap = 10;
-        float ownW = Math.Min(92, maxWidth * 0.38f);
+        float ownW = Math.Min(150, maxWidth * 0.42f);
         float courierW = maxWidth - ownW - gap;
 
-        // The Abhishek logo is square artwork. Keep its aspect ratio and center
-        // it in its reserved area instead of stretching it into a wide rectangle.
         if (own != null)
         {
-            float ownSize = Math.Min(ownW, height);
-            float ownX = x + (ownW - ownSize) / 2f;
-            float ownY = y + (height - ownSize) / 2f;
-            g.DrawImage(own, ownX, ownY, ownSize, ownSize);
+            float scale = Math.Min(ownW / own.Width, height / (float)own.Height);
+            float drawW = own.Width * scale;
+            float drawH = own.Height * scale;
+            float ownX = x + (ownW - drawW) / 2f;
+            float ownY = y + (height - drawH) / 2f;
+            g.DrawImage(own, ownX, ownY, drawW, drawH);
         }
         if (courier != null)
             g.DrawImage(courier, x + ownW + gap, y, courierW, height);
