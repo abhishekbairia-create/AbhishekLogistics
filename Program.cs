@@ -272,8 +272,8 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
-        // Use one pre-composed image for all three dashboard logos so none can overlap or be clipped.
-        var dashboardLogos = AddLogoImage(dashboardLogoHeader!, "dashboard-logos.jpg", 0, 12, 286, 62);
+        // Render all three brands into one composite image and show a single PictureBox.
+        var dashboardLogos = AddCombinedLogoImage(dashboardLogoHeader!, null, 0, 12, 286, 62);
         void PositionDashboardLogos()
         {
             int right = dashboardLogoHeader!.ClientSize.Width - 18;
@@ -358,6 +358,83 @@ public class MainForm : Form
             g.DrawImage(detachedImage, new Rectangle((boxWidth - w) / 2, (boxHeight - h) / 2, w, h));
         }
         return result;
+    }
+
+    Bitmap CreateCombinedLogoImage(string? courierFileName)
+    {
+        bool dashboard = string.IsNullOrWhiteSpace(courierFileName);
+        int width = dashboard ? 900 : 720;
+        int height = dashboard ? 195 : 208;
+        int slots = dashboard ? 3 : 2;
+        using var own = LoadOriginalAspectLogo("abhishek-logistics.jpg");
+        using var courier = dashboard ? null : LoadOriginalAspectLogo(courierFileName!);
+        using var dtdc = dashboard ? LoadOriginalAspectLogo("dtdc.jpg") : null;
+        using var delhivery = dashboard ? LoadOriginalAspectLogo("delhivery.jpg") : null;
+
+        var output = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(output))
+        {
+            g.Clear(Color.White);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+            void DrawFit(Image? image, int slot)
+            {
+                if (image == null) return;
+                float cellW = width / (float)slots;
+                float padX = dashboard ? 10 : 14;
+                float padY = 8;
+                float maxW = cellW - padX * 2;
+                float maxH = height - padY * 2;
+                float scale = Math.Min(maxW / image.Width, maxH / image.Height);
+                float drawW = image.Width * scale;
+                float drawH = image.Height * scale;
+                float x = slot * cellW + (cellW - drawW) / 2f;
+                float y = (height - drawH) / 2f;
+                g.DrawImage(image, x, y, drawW, drawH);
+            }
+            if (dashboard)
+            {
+                DrawFit(own, 0);
+                DrawFit(dtdc, 1);
+                DrawFit(delhivery, 2);
+            }
+            else
+            {
+                // Courier first, shop logo second on each printed bill/label.
+                DrawFit(courier, 0);
+                DrawFit(own, 1);
+            }
+        }
+        return output;
+    }
+
+    PictureBox AddCombinedLogoImage(Control parent, string? courierFileName, int x, int y, int width, int height)
+    {
+        var picture = new PictureBox
+        {
+            Location = new Point(x, y),
+            Size = new Size(width, height),
+            BackColor = Color.White,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BorderStyle = BorderStyle.None,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left
+        };
+        try
+        {
+            picture.Image = CreateCombinedLogoImage(courierFileName);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(dataDir, "error_log.txt"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Combined logo creation failed: {courierFileName ?? "dashboard"}{Environment.NewLine}{ex}{Environment.NewLine}");
+            }
+            catch { }
+        }
+        parent.Controls.Add(picture);
+        picture.BringToFront();
+        return picture;
     }
 
     PictureBox AddLogoImage(Control parent, string fileName, int x, int y, int width, int height)
@@ -470,17 +547,10 @@ public class MainForm : Form
 
     void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
     {
-        // Each printout uses one combined courier + Abhishek Logistics image.
-        // This avoids separate logo controls, mismatched scaling and clipping.
-        string combinedFile = GetCourierLogoFileName(b.Company);
-        if (string.IsNullOrWhiteSpace(combinedFile)) return;
-        combinedFile = combinedFile.Contains("dtdc", StringComparison.OrdinalIgnoreCase)
-            ? "dtdc-abhishek.jpg"
-            : "delhivery-abhishek.jpg";
-
-        using var combined = LoadOriginalAspectLogo(combinedFile);
-        if (combined == null) return;
-
+        // One combined image per courier, with courier logo and shop logo side by side.
+        string courierFile = GetCourierLogoFileName(b.Company);
+        if (string.IsNullOrWhiteSpace(courierFile)) return;
+        using var combined = CreateCombinedLogoImage(courierFile);
         float scale = Math.Min(maxWidth / combined.Width, height / (float)combined.Height);
         float drawW = combined.Width * scale;
         float drawH = combined.Height * scale;
