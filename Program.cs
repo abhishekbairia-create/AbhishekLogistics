@@ -273,7 +273,7 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
         // Render all three brands into one composite image and show a single PictureBox.
-        var dashboardLogos = AddCombinedLogoImage(dashboardLogoHeader!, null, 0, 12, 286, 62);
+        var dashboardLogos = AddCombinedLogoImage(dashboardLogoHeader!, null, 0, 5, 420, 76);
         void PositionDashboardLogos()
         {
             int right = dashboardLogoHeader!.ClientSize.Width - 18;
@@ -360,16 +360,65 @@ public class MainForm : Form
         return result;
     }
 
+    Bitmap CropLogoToArtwork(Image source, string fileName)
+    {
+        // Trim only the supplied background margins, with a safety pad around
+        // every detected edge so no letter or the lower shop-name line is cut.
+        using var bitmap = new Bitmap(source);
+        int minX = bitmap.Width, minY = bitmap.Height, maxX = -1, maxY = -1;
+        bool isDelhivery = fileName.Contains("delhivery", StringComparison.OrdinalIgnoreCase);
+        bool isDtdc = fileName.Contains("dtdc", StringComparison.OrdinalIgnoreCase);
+        for (int py = 0; py < bitmap.Height; py++)
+        {
+            for (int px = 0; px < bitmap.Width; px++)
+            {
+                Color c = bitmap.GetPixel(px, py);
+                bool content;
+                if (isDtdc)
+                    content = c.A > 24;
+                else if (isDelhivery)
+                    content = (c.R > 205 && c.G > 205 && c.B > 205) ||
+                              (c.R > 165 && c.G < 105 && c.B < 135);
+                else
+                    content = c.R < 232 || c.G < 232 || c.B < 232;
+
+                if (!content) continue;
+                minX = Math.Min(minX, px); minY = Math.Min(minY, py);
+                maxX = Math.Max(maxX, px); maxY = Math.Max(maxY, py);
+            }
+        }
+        if (maxX < minX || maxY < minY) return new Bitmap(bitmap);
+        int padX = Math.Max(3, (maxX - minX + 1) / 30);
+        int padY = Math.Max(3, (maxY - minY + 1) / 24);
+        minX = Math.Max(0, minX - padX); minY = Math.Max(0, minY - padY);
+        maxX = Math.Min(bitmap.Width - 1, maxX + padX);
+        maxY = Math.Min(bitmap.Height - 1, maxY + padY);
+        var cropped = new Bitmap(maxX - minX + 1, maxY - minY + 1, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(cropped))
+        {
+            g.Clear(Color.White);
+            g.DrawImage(bitmap,
+                new Rectangle(0, 0, cropped.Width, cropped.Height),
+                new Rectangle(minX, minY, cropped.Width, cropped.Height),
+                GraphicsUnit.Pixel);
+        }
+        return cropped;
+    }
+
     Bitmap CreateCombinedLogoImage(string? courierFileName)
     {
         bool dashboard = string.IsNullOrWhiteSpace(courierFileName);
         int width = dashboard ? 900 : 720;
         int height = dashboard ? 195 : 208;
         int slots = dashboard ? 3 : 2;
-        using var own = LoadOriginalAspectLogo("abhishek-logistics.jpg");
-        using var courier = dashboard ? null : LoadOriginalAspectLogo(courierFileName!);
-        using var dtdc = dashboard ? LoadOriginalAspectLogo("dtdc.jpg") : null;
-        using var delhivery = dashboard ? LoadOriginalAspectLogo("delhivery.jpg") : null;
+        using var ownSource = LoadOriginalAspectLogo("abhishek-logistics.jpg");
+        using var courierSource = dashboard ? null : LoadOriginalAspectLogo(courierFileName!);
+        using var dtdcSource = dashboard ? LoadOriginalAspectLogo("dtdc.jpg") : null;
+        using var delhiverySource = dashboard ? LoadOriginalAspectLogo("delhivery.jpg") : null;
+        using var own = ownSource == null ? null : CropLogoToArtwork(ownSource, "abhishek-logistics.jpg");
+        using var courier = courierSource == null ? null : CropLogoToArtwork(courierSource, courierFileName!);
+        using var dtdc = dtdcSource == null ? null : CropLogoToArtwork(dtdcSource, "dtdc.jpg");
+        using var delhivery = delhiverySource == null ? null : CropLogoToArtwork(delhiverySource, "delhivery.jpg");
 
         var output = new Bitmap(width, height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(output))
