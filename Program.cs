@@ -272,20 +272,15 @@ public class MainForm : Form
         p.Controls.Add(new Label { Text = "Business Dashboard / आज का हिसाब", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(22, 18) });
         p.Controls.Add(new Label { Text = "आपकी बुकिंग, बिक्री और मुनाफे का छोटा सा सार", Font = new Font("Segoe UI", 10), ForeColor = Color.DimGray, AutoSize = true, Location = new Point(25, 56) });
 
-        // Put the three logos in the visible top-right header, above the dashboard content.
-        var logoOwn = AddLogoImage(dashboardLogoHeader!, "abhishek-logistics.jpg", 0, 12, 145, 62);
-        var logoDtdc = AddLogoImage(dashboardLogoHeader!, "dtdc.jpg", 0, 12, 92, 62);
-        var logoDelhivery = AddLogoImage(dashboardLogoHeader!, "delhivery.jpg", 0, 12, 118, 62);
+        // Use one pre-composed image for all three dashboard logos so none can overlap or be clipped.
+        var dashboardLogos = AddLogoImage(dashboardLogoHeader!, "dashboard-logos.jpg", 0, 12, 286, 62);
         void PositionDashboardLogos()
         {
             int right = dashboardLogoHeader!.ClientSize.Width - 18;
-            logoDelhivery.Location = new Point(right - logoDelhivery.Width, 12);
-            logoDtdc.Location = new Point(logoDelhivery.Left - 8 - logoDtdc.Width, 12);
-            logoOwn.Location = new Point(logoDtdc.Left - 8 - logoOwn.Width, 12);
-            // Reassert the own-logo z-order after every header resize.
-            dashboardLogoHeader.Controls.SetChildIndex(logoOwn, 0);
-            logoOwn.BringToFront();
-            logoOwn.Invalidate();
+            dashboardLogos.Location = new Point(right - dashboardLogos.Width, 12);
+            dashboardLogoHeader.Controls.SetChildIndex(dashboardLogos, 0);
+            dashboardLogos.BringToFront();
+            dashboardLogos.Invalidate();
         }
         dashboardLogoHeader!.Resize += (_, _) => PositionDashboardLogos();
         PositionDashboardLogos();
@@ -475,29 +470,23 @@ public class MainForm : Form
 
     void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
     {
-        // Every bill and shipping label always carries Abhishek Logistics plus
-        // only the courier logo selected in that booking (DTDC or Delhivery).
-        // Load the shop's logo at its ORIGINAL aspect ratio. Do not pass it
-        // through the 600x600 courier-logo canvas, which padded wide artwork
-        // into a square and made the actual logo appear tiny/incomplete.
-        using var own = LoadOriginalAspectLogo("abhishek-logistics.jpg");
-        var courierFile = GetCourierLogoFileName(b.Company);
-        using var courier = string.IsNullOrEmpty(courierFile) ? null : LoadCourierLogo(courierFile);
-        float gap = 10;
-        float ownW = Math.Min(150, maxWidth * 0.42f);
-        float courierW = maxWidth - ownW - gap;
+        // Each printout uses one combined courier + Abhishek Logistics image.
+        // This avoids separate logo controls, mismatched scaling and clipping.
+        string combinedFile = GetCourierLogoFileName(b.Company);
+        if (string.IsNullOrWhiteSpace(combinedFile)) return;
+        combinedFile = combinedFile.Contains("dtdc", StringComparison.OrdinalIgnoreCase)
+            ? "dtdc-abhishek.jpg"
+            : "delhivery-abhishek.jpg";
 
-        if (own != null)
-        {
-            float scale = Math.Min(ownW / own.Width, height / (float)own.Height);
-            float drawW = own.Width * scale;
-            float drawH = own.Height * scale;
-            float ownX = x + (ownW - drawW) / 2f;
-            float ownY = y + (height - drawH) / 2f;
-            g.DrawImage(own, ownX, ownY, drawW, drawH);
-        }
-        if (courier != null)
-            g.DrawImage(courier, x + ownW + gap, y, courierW, height);
+        using var combined = LoadOriginalAspectLogo(combinedFile);
+        if (combined == null) return;
+
+        float scale = Math.Min(maxWidth / combined.Width, height / (float)combined.Height);
+        float drawW = combined.Width * scale;
+        float drawH = combined.Height * scale;
+        float drawX = x + (maxWidth - drawW) / 2f;
+        float drawY = y + (height - drawH) / 2f;
+        g.DrawImage(combined, drawX, drawY, drawW, drawH);
     }
 
     void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
