@@ -1372,7 +1372,7 @@ public class MainForm : Form
         DrawCellText(g, "DESTINATION: " + b.Destination + "    WEIGHT: " + b.Weight + " Kg", normal, black, left + 8, ly + 22, panelW - 16, 20, wrap);
         DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, left + 8, ly + 48, panelW - 16, 18, wrap);
         DrawCellText(g, b.Awb, heading, black, left + 8, ly + 68, panelW - 16, 25, wrap);
-        DrawBarcode(g, b.Awb, left + 8, ly + 97, panelW - 16, 48);
+        DrawBarcode(g, b.Awb, left + 20, ly + 97, panelW - 28, 48);
         DrawCellText(g, "TOTAL: ₹" + b.Amount.ToString("0.00") + "    RECEIVED: ₹" +
             (b.AmountReceived ?? b.Amount).ToString("0.00") + "    DUE: ₹" + b.DueAmount.ToString("0.00"),
             bold, black, left + 8, ly + 153, panelW - 16, 34, wrap);
@@ -1387,7 +1387,7 @@ public class MainForm : Form
         g.DrawLine(pen, right + 8, y + 58, right + panelW - 8, y + 58);
         DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, right + 10, y + 68, panelW - 20, 18, wrap);
         DrawCellText(g, b.Awb, heading, black, right + 10, y + 89, panelW - 20, 26, wrap);
-        DrawBarcode(g, b.Awb, right + 10, y + 119, panelW - 20, 58);
+        DrawBarcode(g, b.Awb, right + 22, y + 119, panelW - 32, 58);
         DrawCellText(g, b.Awb, bold, black, right + 10, y + 180, panelW - 20, 18, wrap);
         g.DrawLine(pen, right + 8, y + 195, right + panelW - 8, y + 195);
         DrawCellText(g, "SHIP TO / RECEIVER", bold, blue, right + 10, y + 203, panelW - 20, 18, wrap);
@@ -1430,7 +1430,7 @@ public class MainForm : Form
 
         DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, x + 8, y + 85, w - 16, 17, wrap);
         DrawCellText(g, b.Awb, heading, black, x + 8, y + 104, w - 16, 27, wrap);
-        DrawBarcode(g, b.Awb, x + 8, y + 135, w - 16, 54);
+        DrawBarcode(g, b.Awb, x + 20, y + 135, w - 28, 54);
         DrawCellText(g, b.Awb, bold, black, x + 8, y + 191, w - 16, 17, wrap);
         g.DrawLine(pen, x + 7, y + 214, x + w - 7, y + 214);
 
@@ -1551,11 +1551,11 @@ public class MainForm : Form
         using var normal = new Font("Arial", 9);
         using var small = new Font("Arial", 7.5f);
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
-        DrawBookingLogos(g, b, x + w - 230, y, 220, 58);
+        DrawBookingLogos(g, b, x + w - 258, y - 2, 250, 68);
         g.DrawString("Mobile: 7071919194", normal, black, x, y+58);
-        DrawCellText(g,"COURIER RECEIPT",bold,blue,x,y+2,155,18,wrap);
-        DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x,y+22,155,18,wrap);
-        DrawCellText(g,"Date: "+b.Date,normal,black,x,y+40,155,18,wrap);
+        DrawCellText(g,"COURIER RECEIPT",bold,blue,x,y+2,118,18,wrap);
+        DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x,y+22,118,18,wrap);
+        DrawCellText(g,"Date: "+b.Date,normal,black,x,y+40,118,18,wrap);
         y+=78; g.DrawLine(new Pen(Color.FromArgb(18,61,112),2),x,y,x+w,y); y+=12;
         DrawCellText(g,"BOOKING RECEIPT",bold,blue,x,y,w,18,wrap); y+=25;
         float boxW=(w-14)/2;
@@ -1571,7 +1571,7 @@ public class MainForm : Form
             DrawCellText(g,rows[r,0],bold,black,x+5,y+4,c1-10,rh-8,wrap);
             if(r==1){
                 DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+3,c2-10,20,wrap);
-                DrawBarcode(g,barcodeValue,x+c1+5,y+25,c2-10,35);
+                DrawBarcode(g,barcodeValue,x+c1+17,y+25,c2-22,35);
             } else {
                 DrawCellText(g,rows[r,1],normal,black,x+c1+5,y+4,c2-10,rh-8,wrap);
             }
