@@ -1551,7 +1551,7 @@ public class MainForm : Form
         using var normal = new Font("Arial", 9);
         using var small = new Font("Arial", 7.5f);
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
-        DrawBookingLogos(g, b, x + w - 258, y - 2, 250, 68);
+        DrawBookingLogos(g, b, x + w - 224, y - 2, 220, 68); // Logo group anchored at the extreme right with a 4px inset.
         g.DrawString("Mobile: 7071919194", normal, black, x, y+58);
         DrawCellText(g,"COURIER RECEIPT",bold,blue,x,y+2,118,18,wrap);
         DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x,y+22,118,18,wrap);
