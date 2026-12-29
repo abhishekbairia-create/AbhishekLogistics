@@ -363,15 +363,14 @@ public class MainForm : Form
     Bitmap CreateCombinedLogoImage(string? courierFileName)
     {
         bool dashboard = string.IsNullOrWhiteSpace(courierFileName);
-        int width = dashboard ? 900 : 720;
-        int height = dashboard ? 195 : 208;
-        int slots = dashboard ? 2 : 1;
+        int width = dashboard ? 900 : 1200;
+        int height = dashboard ? 195 : 300;
+        int slots = 2;
 
-        // Abhishek Logistics artwork is intentionally not loaded here.
-        // Dashboard contains DTDC + Delhivery; each print contains only its selected courier.
-        using var courier = dashboard ? null : LoadOriginalAspectLogo(courierFileName!);
-        using var dtdc = dashboard ? LoadOriginalAspectLogo("dtdc.jpg") : null;
-        using var delhivery = dashboard ? LoadOriginalAspectLogo("delhivery.jpg") : null;
+        // Dashboard shows both courier brands. Printed bills show the selected
+        // courier logo together with the original Abhishek Logistics logo.
+        using var first = LoadOriginalAspectLogo(dashboard ? "dtdc.jpg" : courierFileName!);
+        using var second = LoadOriginalAspectLogo(dashboard ? "delhivery.jpg" : "abhishek-logistics.jpg");
 
         var output = new Bitmap(width, height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(output))
@@ -385,8 +384,8 @@ public class MainForm : Form
             {
                 if (image == null) return;
                 float cellW = width / (float)slots;
-                float padX = dashboard ? 24 : 36;
-                float padY = 12;
+                float padX = dashboard ? 24 : 28;
+                float padY = dashboard ? 12 : 14;
                 float maxW = cellW - padX * 2;
                 float maxH = height - padY * 2;
                 float scale = Math.Min(maxW / image.Width, maxH / image.Height);
@@ -397,20 +396,13 @@ public class MainForm : Form
                 g.DrawImage(image, x, y, drawW, drawH);
             }
 
-            if (dashboard)
-            {
-                DrawFit(dtdc, 0);
-                DrawFit(delhivery, 1);
-            }
-            else
-            {
-                DrawFit(courier, 0);
-            }
+            DrawFit(first, 0);
+            DrawFit(second, 1);
         }
         return output;
     }
 
-    PictureBox AddCombinedLogoImage(Control parent, string? courierFileName, int x, int y, int width, int height)
+        PictureBox AddCombinedLogoImage(Control parent, string? courierFileName, int x, int y, int width, int height)
     {
         var picture = new PictureBox
         {
@@ -549,19 +541,19 @@ public class MainForm : Form
 
     void DrawBookingLogos(Graphics g, Booking b, float x, float y, float maxWidth, float height)
     {
-        // Print only the selected courier logo; the shop logo has been removed as requested.
         string courierFile = GetCourierLogoFileName(b.Company);
         if (string.IsNullOrWhiteSpace(courierFile)) return;
         using var combined = CreateCombinedLogoImage(courierFile);
         float scale = Math.Min(maxWidth / combined.Width, height / (float)combined.Height);
         float drawW = combined.Width * scale;
         float drawH = combined.Height * scale;
-        float drawX = x + (maxWidth - drawW) / 2f;
+        // Align the larger courier + shop logo group to the RIGHT of its header area.
+        float drawX = x + maxWidth - drawW;
         float drawY = y + (height - drawH) / 2f;
         g.DrawImage(combined, drawX, drawY, drawW, drawH);
     }
 
-    void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
+        void AddDashboardBrandLogo(Control parent, string mainText, string subText, Color mainColor, Color accentColor, int x, int y, int width)
     {
         var logo = new Panel
         {
@@ -696,13 +688,13 @@ public class MainForm : Form
 
     void BuildHistory(TabPage page)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12), AutoScroll = true }; page.Controls.Add(p);
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12), AutoScroll = false }; page.Controls.Add(p);
         p.Controls.Add(new Label { Text = "Saved Bookings / पुरानी बिलिंग", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.FromArgb(18,61,112), AutoSize = true, Location = new Point(16, 15) });
         search.Location = new Point(14, 55); search.Width = 300; search.PlaceholderText = "Search bill no., AWB, sender or receiver"; search.TextChanged += (_, _) => RefreshGrid(); p.Controls.Add(search);
         var reload = new Button { Text = "Refresh", Location = new Point(325, 53), Width = 85 }; reload.Click += (_, _) => { LoadBookings(); RefreshGrid(); }; p.Controls.Add(reload);
         var import = new Button { Text = "Import Backup", Location = new Point(418, 53), Width = 115 }; import.Click += (_, _) => ImportBackup(); p.Controls.Add(import);
         grid.Location = new Point(14, 145); grid.Size = new Size(880, 500); grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = true;
+        grid.ReadOnly = true; grid.AllowUserToAddRows = false; grid.AutoGenerateColumns = false; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; grid.MultiSelect = true; grid.ScrollBars = ScrollBars.Both; grid.AllowUserToResizeRows = true;
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True; grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
         AddGridColumn("Bill No.", "BillNo", 95); AddGridColumn("Date", "Date", 85); AddGridColumn("Company", "Company", 85); AddGridColumn("AWB", "Awb", 120); AddGridColumn("Receiver", "Receiver", 120); AddGridColumn("Customer ₹", "Amount", 85); AddGridColumn("Courier Cost ₹", "CourierCost", 95); AddGridColumn("Profit ₹", "BookingProfit", 85);
         p.Controls.Add(grid);
@@ -854,17 +846,50 @@ public class MainForm : Form
 
     void SaveBooking()
     {
-        var b = ReadForm(); if (!ValidateBooking(b)) return;
-        if (!string.IsNullOrWhiteSpace(editingBillNo)) b.BillNo = editingBillNo;
-        var existing = bookings.FirstOrDefault(x => x.BillNo == b.BillNo);
-        if (existing != null) bookings.Remove(existing);
+        var b = ReadForm();
+        if (!ValidateBooking(b)) return;
+
+        bool creatingFromEdit = !string.IsNullOrWhiteSpace(editingBillNo);
+        if (creatingFromEdit)
+        {
+            if (string.IsNullOrWhiteSpace(b.Awb))
+            {
+                MessageBox.Show("Purani booking se nayi booking banane ke liye naya Tracking Number / AWB bharna zaroori hai.", "New Tracking Number Required");
+                return;
+            }
+            // Editing creates a separate booking. The original record is never removed or overwritten.
+            b.BillNo = NextBillNo();
+        }
+
+        if (!string.IsNullOrWhiteSpace(b.Awb))
+        {
+            var duplicateAwb = bookings.FirstOrDefault(x =>
+                string.Equals((x.Awb ?? "").Trim(), b.Awb.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (duplicateAwb != null)
+            {
+                MessageBox.Show(
+                    "यह Tracking Number पहले से Book है।\n\nTracking Number: " + b.Awb.Trim() +
+                    "\nपहला Bill No.: " + duplicateAwb.BillNo +
+                    "\n\nकृपया दूसरा Tracking Number डालें।",
+                    "Duplicate Tracking Number",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+        }
+
+        if (bookings.Any(x => string.Equals(x.BillNo, b.BillNo, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show("यह Bill Number पहले से मौजूद है। Refresh करके दोबारा कोशिश करें।", "Duplicate Bill Number");
+            return;
+        }
+
         bookings.Insert(0, b);
         lastSavedBooking = b;
         GenerateBarcodeImage(b);
         SaveBookings(); RefreshGrid(); RefreshDueGrid(); RefreshProfitReport(); RefreshDashboard();
         MessageBox.Show($"Bill {b.BillNo} save ho gaya. Ab Customer Bill aur 4x6 Shipping Label ke print dialogs khulenge.", "Booking Saved");
         ClearForm();
-        // Start the requested bill + label print flow immediately after a successful save.
         PrintBothBookingAndLabel();
     }
 
@@ -1033,14 +1058,18 @@ public class MainForm : Form
         if (grid.CurrentRow?.DataBoundItem is not Booking b)
         { MessageBox.Show("Pehle Booking History mein se ek booking select karein."); return; }
         editingBillNo = b.BillNo;
-        SetInput("BillNo", b.BillNo); SetInput("Date", b.Date); SetInput("Company", b.Company); SetInput("Awb", b.Awb);
+        SetInput("BillNo", NextBillNo());
+        SetInput("Date", DateTime.Today.ToString("yyyy-MM-dd"));
+        SetInput("Company", b.Company);
+        // A separate booking must be saved with a fresh, unused AWB.
+        SetInput("Awb", "");
         SetInput("Sender", b.Sender); SetInput("SenderMobile", b.SenderMobile); SetInput("SenderAddress", b.SenderAddress);
         SetInput("Receiver", b.Receiver); SetInput("ReceiverMobile", b.ReceiverMobile); SetInput("ReceiverAddress", b.ReceiverAddress);
         SetInput("Destination", b.Destination); SetInput("Weight", b.Weight); SetInput("Service", b.Service);
         SetInput("Amount", b.Amount.ToString("0.##")); SetInput("AmountReceived", (b.AmountReceived ?? b.Amount).ToString("0.##")); SetInput("CourierCost", b.CourierCost.ToString("0.##")); SetInput("Remarks", b.Remarks);
         if (inputs.TryGetValue("BillNo", out var billControl)) billControl.Enabled = false;
         if (appTabs != null && bookingEntryPage != null) appTabs.SelectedTab = bookingEntryPage;
-        MessageBox.Show("Booking details New Booking tab mein khul gayi hain. Badlav karke Save Booking dabayein. Bill No. same rahega.", "Edit Booking");
+        MessageBox.Show("Purani booking surakshit rahegi. Badlav karke naya Tracking Number bharein aur Save Booking dabayein. Isse naye Bill Number ke saath alag booking banegi.", "Create New Booking From Existing");
     }
 
     void DeleteSelected()
@@ -1327,9 +1356,9 @@ public class MainForm : Form
 
         // LEFT PANEL: Customer Bill
         g.DrawRectangle(pen, left, y, panelW, h);
-        DrawBookingLogos(g, b, left + 8, y + 8, 155, 42);
-        DrawCellText(g, "CUSTOMER BILL", heading, blue, left + 170, y + 8, panelW - 178, 22, wrap);
-        DrawCellText(g, "Bill No.: " + b.BillNo + "    Date: " + b.Date, normal, black, left + 170, y + 32, panelW - 178, 18, wrap);
+        DrawBookingLogos(g, b, left + panelW - 198, y + 5, 190, 50);
+        DrawCellText(g, "CUSTOMER BILL", heading, blue, left + 8, y + 8, panelW - 216, 22, wrap);
+        DrawCellText(g, "Bill No.: " + b.BillNo + "    Date: " + b.Date, normal, black, left + 8, y + 32, panelW - 216, 18, wrap);
         g.DrawLine(pen, left + 8, y + 58, left + panelW - 8, y + 58);
 
         float boxY = y + 68, boxGap = 8, boxW = (panelW - 24 - boxGap) / 2f;
@@ -1352,9 +1381,9 @@ public class MainForm : Form
 
         // RIGHT PANEL: Shipping Label
         g.DrawRectangle(pen, right, y, panelW, h);
-        DrawBookingLogos(g, b, right + 8, y + 8, 155, 42);
+        DrawBookingLogos(g, b, right + panelW - 198, y + 5, 190, 50);
         DrawCellText(g, b.Company.ToUpperInvariant() + " SHIPPING LABEL", heading, blue,
-            right + 170, y + 10, panelW - 178, 32, wrap);
+            right + 8, y + 10, panelW - 216, 32, wrap);
         g.DrawLine(pen, right + 8, y + 58, right + panelW - 8, y + 58);
         DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, right + 10, y + 68, panelW - 20, 18, wrap);
         DrawCellText(g, b.Awb, heading, black, right + 10, y + 89, panelW - 20, 26, wrap);
@@ -1395,8 +1424,8 @@ public class MainForm : Form
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
 
         g.DrawRectangle(pen, x, y, w, e.MarginBounds.Height);
-        DrawBookingLogos(g, b, x + 8, y + 7, w - 16, 46);
-        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  COURIER SHIPPING LABEL", bold, black, x + 8, y + 55, w - 16, 18, wrap);
+        DrawBookingLogos(g, b, x + w - 236, y + 5, 228, 58);
+        DrawCellText(g, b.Company.ToUpperInvariant() + "  |  COURIER SHIPPING LABEL", bold, black, x + 8, y + 55, w - 250, 18, wrap);
         g.DrawLine(pen, x + 7, y + 78, x + w - 7, y + 78);
 
         DrawCellText(g, "AWB / TRACKING NUMBER", bold, blue, x + 8, y + 85, w - 16, 17, wrap);
@@ -1522,11 +1551,11 @@ public class MainForm : Form
         using var normal = new Font("Arial", 9);
         using var small = new Font("Arial", 7.5f);
         using var wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit };
-        DrawBookingLogos(g, b, x, y, 205, 58);
+        DrawBookingLogos(g, b, x + w - 230, y, 220, 58);
         g.DrawString("Mobile: 7071919194", normal, black, x, y+58);
-        DrawCellText(g,"COURIER RECEIPT",bold,blue,x+w-155,y+2,155,18,wrap);
-        DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x+w-155,y+22,155,18,wrap);
-        DrawCellText(g,"Date: "+b.Date,normal,black,x+w-155,y+40,155,18,wrap);
+        DrawCellText(g,"COURIER RECEIPT",bold,blue,x,y+2,155,18,wrap);
+        DrawCellText(g,"Bill No.: "+b.BillNo,normal,black,x,y+22,155,18,wrap);
+        DrawCellText(g,"Date: "+b.Date,normal,black,x,y+40,155,18,wrap);
         y+=78; g.DrawLine(new Pen(Color.FromArgb(18,61,112),2),x,y,x+w,y); y+=12;
         DrawCellText(g,"BOOKING RECEIPT",bold,blue,x,y,w,18,wrap); y+=25;
         float boxW=(w-14)/2;
