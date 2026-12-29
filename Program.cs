@@ -744,7 +744,7 @@ public class MainForm : Form
         };
         p.Controls.Add(add);
         expenseGrid.SetBounds(20, 170, 850, 495); expenseGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        expenseGrid.ReadOnly = true; expenseGrid.AllowUserToAddRows = false; expenseGrid.AutoGenerateColumns = false;
+        expenseGrid.ReadOnly = true; expenseGrid.AllowUserToAddRows = false; expenseGrid.AutoGenerateColumns = false; expenseGrid.ScrollBars = ScrollBars.Both;
         expenseGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True; expenseGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", DataPropertyName = "Date", Width = 140 });
         expenseGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Category", DataPropertyName = "Category", Width = 180 });
